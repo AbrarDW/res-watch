@@ -162,6 +162,7 @@ When a check passes, tick it off in `docs/ROADMAP.md` in the PR that fixes whate
 - **nginx refuses to start** when told to listen on IPv6 on a host without it. The wizard only adds `listen [::]` lines when IPv6 works there (`RESWATCH_IPV6=0/1` overrides).
 - **Windows paths** must be split on both `\` and `/` when grouping (`apps.base_key`).
 - **Process start-up is slow on Windows CI runners.** Tests that measure busy child processes must wait until they're running, and compare totals to the sum of the members rather than to a wall-clock guess.
+- **A Windows venv's `python.exe` is a launcher** that starts the base interpreter as a child process. Tests that count child processes must spawn them with the `python_exe` fixture (`tests/conftest.py`), not `sys.executable`, or every child brings an extra process. CI doesn't use a venv, so it can't catch this.
 - **Starlette ≥ 1.10 (Python 3.11+) uses `httpx2`** for its test client; older Starlette, as installed on Python 3.10, uses `httpx`. Dev requirements install both, with markers.
 - **Containers run as your own uid** with all capabilities dropped. That's why they can read your 0600 `auth.json`, and also why some fields of other users' processes show n/a (add `--cap-add SYS_PTRACE` to see them).
 - **In shell scripts,** `pkill -f <pattern>` can match the shell running it. Kill by PID.

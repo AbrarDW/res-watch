@@ -68,11 +68,12 @@ def test_resolver_caches_per_pid():
     assert calls == [5] and procs[5]["app"] == "foo"
 
 
-def test_spawned_children_form_one_app():
+def test_spawned_children_form_one_app(python_exe):
+    # the parent runs the real interpreter, so its own sys.executable is not a venv launcher either
     code = "import subprocess,sys,time\n" \
            "ps=[subprocess.Popen([sys.executable,'-c','while True: pass']) for _ in range(3)]\n" \
            "time.sleep(60)"
-    parent = subprocess.Popen([sys.executable, "-c", code])
+    parent = subprocess.Popen([python_exe, "-c", code])
     try:
         import psutil
         # wait until all three children run: starting Python processes is slow on Windows runners,
