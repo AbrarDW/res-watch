@@ -1,0 +1,4 @@
+# shell scripts and deploy templates must keep LF line endings on every OS
+*.sh text eol=lf
+templates/* text eol=lf
+*.go text eol=lf

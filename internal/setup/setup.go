@@ -214,6 +214,7 @@ func render(name string, values map[string]any) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	text = strings.ReplaceAll(text, "\r\n", "\n") // checkouts with autocrlf embed CRLF templates
 	var missing string
 	out := reVar.ReplaceAllStringFunc(text, func(m string) string {
 		k := m[2 : len(m)-2]
