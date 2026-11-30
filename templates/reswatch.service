@@ -12,7 +12,7 @@ Wants=network-online.target
 User={{user}}
 WorkingDirectory={{workdir}}
 Environment=RESWATCH_CONFIG_DIR={{config_dir}}
-ExecStart={{python}} -m reswatch --host 127.0.0.1 --port {{port}} {{flags}}
+ExecStart={{exe}} --host 127.0.0.1 --port {{port}} {{flags}}
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=yes

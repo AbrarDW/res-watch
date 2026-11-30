@@ -7,7 +7,7 @@ After=default.target
 
 [Service]
 WorkingDirectory={{workdir}}
-ExecStart={{python}} -m reswatch --host 127.0.0.1 --port {{port}}
+ExecStart={{exe}} --host 127.0.0.1 --port {{port}}
 Restart=on-failure
 RestartSec=3
 
