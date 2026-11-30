@@ -38,8 +38,8 @@ def test_entity_fields_and_gone_pid():
     assert gone["gone"] is True
 
 
-def test_children_and_app_aggregation():
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+def test_children_and_app_aggregation(python_exe):
+    child = subprocess.Popen([python_exe, "-c", "import time; time.sleep(30)"])
     try:
         c = make()
         time.sleep(0.2)
@@ -62,8 +62,8 @@ def test_process_detail():
     assert c.process_detail(2 ** 22 + 12345) is None
 
 
-def test_group_kinds_exe_and_user():
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+def test_group_kinds_exe_and_user(python_exe):
+    child = subprocess.Popen([python_exe, "-c", "import time; time.sleep(30)"])
     try:
         c = make()
         time.sleep(0.2)
