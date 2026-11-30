@@ -1,7 +1,7 @@
 # res-watch roadmap: pending work
 
 > **Progress (on PR #2):**
-> - Done: 1.1 CI · 2.1 Group by · 2.2 no 3D on small phones · 2.3 Windows product names · 3.1 history backfill · 3.2 keep the 3D camera · 3.3 fairer totals (PSS option; the overlap note stays) · 3.4 design images and real screenshots
+> - Done: 1.1 CI · 2.1 Group by · 2.2 no 3D on small phones · 2.3 Windows product names · 3.1 history backfill · 3.2 keep the 3D camera · 3.3 fairer totals (PSS option; the overlap note stays) · 3.4 design images and real screenshots · 3.5 Go backend + Tailwind CSS v4 styles
 > - Left: 1.2 manual hardware checks on the owner's machines
 
 Status as of PR #1 (merged into `master`): the app, the setup wizard and the login are built and covered by 64 tests, but several things have only been tested on Linux in a cloud container without a GPU or a Docker registry. This file lists what is left, in the order we plan to do it. Each item says why it matters, how to do it, which files it touches and when it counts as done.
@@ -20,11 +20,11 @@ These turn "written but never run" into "known to work". CI (1.1) covers most of
 **Why:** with PR-based publishing, nothing currently checks a PR before merge. CI is also the cheapest way to cover macOS, Windows and Docker, none of which this project has been tested on.
 
 **How:** add `.github/workflows/ci.yml` with these jobs:
-- `test`: matrix `ubuntu-latest`, `macos-latest`, `windows-latest` × Python 3.10 and 3.13; `pip install -r requirements-dev.txt`, then `pytest`. Linux-only tests already skip themselves elsewhere (`percore.SUPPORTED`). Expect to fix some Windows path and permission assumptions in `tests/test_auth.py` (the 0600 check is already POSIX-only) and `tests/test_setup.py`.
+- `test` (now Go, see 3.5): matrix `ubuntu-latest`, `macos-latest`, `windows-latest`; `go vet`, `go test`. Linux-only tests already skip themselves elsewhere (`percore.SUPPORTED`). Expect to fix some Windows path and permission assumptions in `tests/test_auth.py` (the 0600 check is already POSIX-only) and `tests/test_setup.py`.
 - `setup-scripts`:
   - On Linux and macOS, run `./setup.sh --yes --where local --os <os> --start manual --config-dir $RUNNER_TEMP/cfg` and check that it exits 0 and prints `[5/5]`.
   - On Windows, run `setup.ps1` the same way under `pwsh` and `powershell`. **This is the first real run of `setup.ps1`.**
-- `docker`: generate the files (`python -m reswatch setup --yes --where local --start docker`), `docker build`, `docker run -d --pid=host -p 127.0.0.1:8000:8000 -e RESWATCH_AUTH=off`, then `curl /healthz` and check that `/api/processes` lists a host process (for example the runner's own `python`).
+- `docker`: generate the files (`reswatch setup --yes --where local --start docker`), `docker build`, `docker run -d --pid=host -p 127.0.0.1:8000:8000 -e RESWATCH_AUTH=off`, then `curl /healthz` and check that `/api/processes` lists a host process (for example the runner's own `python`).
 - `proxy-configs`: generate each proxy config with the wizard and syntax-check it in the official container. This catches template mistakes that string-matching tests miss.
   - `nginx -t` with a dummy certificate
   - `caddy validate`
@@ -39,10 +39,10 @@ These turn "written but never run" into "known to work". CI (1.1) covers most of
 ### 1.2 Real-hardware checks (manual, needs the owner's machines)
 | Check | How | Expected |
 |---|---|---|
-| NVIDIA GPU | `./setup.sh` on a machine with a driver (installs `nvidia-ml-py`), run a CUDA workload, select it | GPU tab shows per-device gauges and engine lanes; the process row and charts show GPU % and VRAM |
-| AMD GPU | ROCm 6+ with the `amdsmi` Python package | Device utilisation and VRAM appear; per-process figures if the driver exposes them. Fix `reswatch/gpu.py` `AmdGpu` against the real API; it was written from documentation only |
+| NVIDIA GPU | `./setup.sh` on a machine with a driver (NVML is loaded from it), run a CUDA workload, select it | GPU tab shows per-device gauges and engine lanes; the process row and charts show GPU % and VRAM |
+| AMD GPU | ROCm 6+ with `libamd_smi.so` | Device utilisation and VRAM appear; per-process figures if the driver exposes them. Fix `internal/gpu/amd_linux.go` against the real library; it was written from documentation only |
 | macOS autostart | `./setup.sh` → local → autostart → enable | LaunchAgent loads, app reachable after logout/login |
-| Windows autostart | `setup.ps1` → local → autostart | Task "res-watch" exists and starts at logon; `pythonw` means no console window |
+| Windows autostart | `setup.ps1` → local → autostart | Task "res-watch" exists and starts at logon; `conhost.exe --headless` means no console window |
 | VPS + proxy | real domain, `--where vps --proxy caddy` (and one of nginx/Apache) | HTTPS works, login works, live data streams through the proxy (WebSocket upgrade), sub-path `--base-path /reswatch` works |
 
 **Done when:** each row is ticked off in the PR that fixes whatever it finds.
@@ -129,6 +129,20 @@ These turn "written but never run" into "known to work". CI (1.1) covers most of
 - Do this after 2.1, so "Group by" exists.
 
 **Done when:** the README shows real screenshots and the design images match the app.
+
+---
+
+### 3.5 Go backend and Tailwind CSS v4 styles (done, branch `go-rewrite`)
+
+**Why:** one self-contained binary instead of a Python install with a venv; lower memory; and on Windows the Python sampler spent ~3.9 s per tick with ~400 processes (psutil scanned the whole system once per process).
+
+**How:**
+- The backend is Go (`cmd/reswatch`, `internal/*`): same CLI, settings, API and WebSocket messages, login (existing `auth.json` files and cookies keep working), setup wizard and deploy files. The web UI and templates are embedded in the binary; GPU libraries are loaded at run time, so builds need no cgo.
+- Windows reads every process from one `NtQuerySystemInformation` snapshot per tick: ~5 ms for 375 processes. Linux reads `/proc` directly; macOS uses gopsutil.
+- `static/style.css` is built from `web/tailwind.css` with Tailwind CSS v4. Every mockup state and the login page are pixel-identical to the previous design.
+- The Docker image is a multi-stage build onto distroless (~48 MB).
+
+**Checked:** `go test` on Windows and Linux (WSL); the browser smoke test against the Go server with and without login; the generated configs for all 224 VPS answer sets are identical to the Python wizard's (apart from the binary path); the Docker image builds, passes its healthcheck, runs read-only with all capabilities dropped, sees the GPU with `--gpus all`, and the Compose + login flow works. macOS is covered by CI only.
 
 ---
 

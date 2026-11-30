@@ -8,15 +8,15 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="login-wrap">
-  <form class="login-card" id="f" autocomplete="on">
-    <div class="brand"><span class="brand-dot"></span>res-watch</div>
-    <label for="u">Username</label>
-    <input id="u" name="username" autocomplete="username" required autofocus>
-    <label for="p">Password</label>
-    <input id="p" name="password" type="password" autocomplete="current-password" required>
-    <button class="btn primary" type="submit" id="go">Sign in</button>
-    <div class="login-err" id="err" role="alert"></div>
+<div class="grid min-h-screen place-items-center px-4 py-6">
+  <form class="w-full max-w-[360px] rounded-xl border border-line bg-surface px-[26px] py-7 shadow-card" id="f" autocomplete="on">
+    <div class="brand mb-[18px] text-[18px]"><span class="brand-dot"></span>res-watch</div>
+    <label class="mt-3 mb-[5px] block text-small text-ink-2" for="u">Username</label>
+    <input class="w-full rounded-md border border-line bg-surface-2 px-[11px] py-[9px] focus:border-accent focus:outline-2 focus:outline-accent-soft focus:outline-solid" id="u" name="username" autocomplete="username" required autofocus>
+    <label class="mt-3 mb-[5px] block text-small text-ink-2" for="p">Password</label>
+    <input class="w-full rounded-md border border-line bg-surface-2 px-[11px] py-[9px] focus:border-accent focus:outline-2 focus:outline-accent-soft focus:outline-solid" id="p" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn primary mt-[18px] w-full p-[9px] font-semibold" type="submit" id="go">Sign in</button>
+    <div class="mt-2.5 min-h-[18px] text-small text-crit" id="err" role="alert"></div>
   </form>
 </div>
 <script>

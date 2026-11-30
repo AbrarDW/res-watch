@@ -2,12 +2,13 @@
 # Build the image the setup wizard generates and check, against a real Docker daemon:
 #   1. `docker run --pid=host` (local setup): the container sees a process started on the host
 #   2. Docker Compose (VPS setup, built-in login): API needs a session, login works, host processes visible
-#   scripts/ci/docker-smoke.sh          needs: docker (+ compose plugin), curl, python with reswatch deps
+#   scripts/ci/docker-smoke.sh          needs: docker (+ compose plugin), curl, python3, and bin/reswatch (go build -o bin/reswatch ./cmd/reswatch)
 # Sandboxes whose HTTPS goes through an intercepting proxy can set RESWATCH_CI_CA=/path/ca.pem; the CA is
-# then added to a throwaway copy of the build so pip trusts it (never used in CI).
+# then added to a throwaway copy of the build so the Go module download trusts it (never used in CI).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 PY=${PYTHON:-python3}
+RW=${RESWATCH:-./bin/reswatch}
 WORK=$(mktemp -d)
 created=()
 for f in Dockerfile .dockerignore docker-compose.yml; do [ -e "$f" ] || created+=("$f"); done
@@ -31,7 +32,7 @@ build() {
   local extra=()
   if [ -n "${RESWATCH_CI_CA:-}" ]; then
     cp "$RESWATCH_CI_CA" ci-ca.crt
-    sed -i 's#^RUN pip install#COPY ci-ca.crt /tmp/ci-ca.crt\nENV PIP_CERT=/tmp/ci-ca.crt\nRUN pip install#' Dockerfile
+    sed -i 's#^RUN go mod download#COPY ci-ca.crt /usr/local/share/ca-certificates/ci-ca.crt\nRUN update-ca-certificates\nRUN go mod download#' Dockerfile
     extra=(--network host --build-arg "HTTPS_PROXY=${HTTPS_PROXY:-}" --build-arg "HTTP_PROXY=${HTTP_PROXY:-}")
   fi
   docker build -q "${extra[@]}" -t reswatch:latest . >/dev/null
@@ -40,7 +41,7 @@ build() {
 sleep 600 & HOSTPID=$!   # a process on the host the container must be able to see
 
 # ---- 1. local: docker run --pid=host -----------------------------------------
-"$PY" -m reswatch setup --yes --where local --os linux --start docker --output-dir . --config-dir "$WORK/cfg1" >"$WORK/setup1.txt"
+"$RW" setup --yes --where local --os linux --start docker --output-dir . --config-dir "$WORK/cfg1" >"$WORK/setup1.txt"
 grep -q -- "--pid=host" "$WORK/setup1.txt" && ok "wizard prints a docker run command with --pid=host" || fail "no --pid=host in wizard output"
 if build; then ok "docker build"; else fail "docker build"; exit 1; fi
 docker run -d --name rw-ci --pid=host --read-only --cap-drop ALL --user "$(id -u):$(id -g)" \
@@ -50,9 +51,9 @@ sees_pid http://127.0.0.1:18000/api/processes "$HOSTPID" && ok "container sees h
 docker rm -f rw-ci >/dev/null
 
 # ---- 2. VPS: Docker Compose with the built-in login --------------------------
-"$PY" -m reswatch setup --yes --where vps --run compose --proxy none --auth builtin --port 18001 \
+"$RW" setup --yes --where vps --run compose --proxy none --auth builtin --port 18001 \
   --output-dir . --config-dir "$WORK/cfg2" >/dev/null
-echo 'ci-compose-password' | "$PY" -m reswatch set-password --username admin --password-stdin --config-dir "$WORK/cfg2" >/dev/null
+echo 'ci-compose-password' | "$RW" set-password --username admin --password-stdin --config-dir "$WORK/cfg2" >/dev/null
 chmod 755 "$WORK" "$WORK/cfg2"
 build
 docker compose up -d >/dev/null 2>&1

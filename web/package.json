@@ -1,0 +1,13 @@
+{
+  "name": "reswatch-web",
+  "private": true,
+  "description": "Builds static/style.css from tailwind.css with Tailwind CSS v4 (the built file is committed, so the Go build needs no Node)",
+  "scripts": {
+    "build": "tailwindcss -i tailwind.css -o ../static/style.css --minify",
+    "watch": "tailwindcss -i tailwind.css -o ../static/style.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

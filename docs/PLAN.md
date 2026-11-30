@@ -1,5 +1,7 @@
 # res-watch — per-process resource monitor (Python backend + Web UI)
 
+> This is the original design, kept for reference. The backend has since been rewritten in Go and the styles moved to Tailwind CSS v4: see [ROADMAP 3.5](ROADMAP.md) and [HANDOFF](HANDOFF.md) for how the code works now.
+
 ## Context
 The repo `res-watch` is empty (no commits on `claude/happy-feynman-eet6hn`). The user wants an app that lists the processes running on the machine, lets them select one or more, and shows live visual charts of the resources each selected process uses — including **CPU usage per core** and **GPU usage** — with 2D and 3D visualisations. Backend must be Python; frontend a web UI.
 
