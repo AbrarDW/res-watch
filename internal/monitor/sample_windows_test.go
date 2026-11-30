@@ -58,7 +58,7 @@ func TestParseCountsThreadsAndSuspended(t *testing.T) {
 	buf := build([]tp{
 		{0, [][2]uint32{{running, 0}}},
 		{100, [][2]uint32{{waiting, suspendedReason}, {waiting, suspendedReason}}}, // fully suspended
-		{200, [][2]uint32{{waiting, suspendedReason}, {running, 0}}},              // one thread still runs
+		{200, [][2]uint32{{waiting, suspendedReason}, {running, 0}}},               // one thread still runs
 		{300, [][2]uint32{{waiting, executive}, {waiting, executive}, {waiting, executive}}},
 	})
 	got := map[int32][2]any{}

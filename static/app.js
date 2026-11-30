@@ -153,7 +153,7 @@ function renderSidebar() {
 function renderProcs(t, rows) {
   $('#sidecount').textContent = `${rows.length} / ${S.procs.length} shown`;
   sortRows(rows, {cpu: p => p.cpu, rss: p => p.rss, gpu: p => p.gpu, name: p => p.name.toLowerCase(), pid: p => p.pid, app: p => p.app});
-  t.innerHTML = `<thead><tr><th class="l" style="width:22px"></th>${th('PID', 'pid', 'l')}${th('Name', 'name', 'l')}${th('App', 'app', 'l')}`
+  t.innerHTML = `<thead><tr><th class="l w-[22px]"></th>${th('PID', 'pid', 'l')}${th('Name', 'name', 'l')}${th('App', 'app', 'l')}`
     + `${th('CPU %', 'cpu')}${th('Mem', 'rss')}${th('GPU', 'gpu')}</tr></thead><tbody>`
     + rows.slice(0, 1500).map(p => {
       const e = selFind('pid', p.pid) || groupOf(p);
@@ -180,7 +180,7 @@ function renderApps(t, rows) {
   const apps = aggregateApps(rows), kind = groupBy(), g = GROUPS[kind];
   $('#sidecount').textContent = `${apps.length} ${apps.length === 1 ? g.one : g.many}`;
   sortRows(apps, {cpu: a => a.cpu, rss: a => a.rss, gpu: a => a.gpu, name: a => a.name.toLowerCase(), count: a => a.count, pid: a => a.count});
-  let h = `<thead><tr><th class="l" style="width:22px"></th>${th(g.col, 'name', 'l')}${th('#', 'count')}${th('CPU %', 'cpu')}${th('Mem', 'rss')}${th('GPU %', 'gpu')}</tr></thead><tbody>`;
+  let h = `<thead><tr><th class="l w-[22px]"></th>${th(g.col, 'name', 'l')}${th('#', 'count')}${th('CPU %', 'cpu')}${th('Mem', 'rss')}${th('GPU %', 'gpu')}</tr></thead><tbody>`;
   for (const a of apps.slice(0, 500)) {
     const ae = selFind(kind, a.key);
     const part = !ae && a.members.some(p => selFind('pid', p.pid));
@@ -189,7 +189,7 @@ function renderApps(t, rows) {
     const open = S.expanded.has(a.key);
     h += `<tr class="${ae ? 'sel' : part ? 'part' : ''}" style="${color ? `--c:${color}` : ''}" data-kind="${kind}" data-id="${esc(a.key)}">
       <td class="l">${chk()}</td>
-      <td class="l name" style="max-width:190px" title="${esc(a.name)}"><span class="twist" data-twist="${esc(a.key)}">${open ? '▾' : '▸'}</span><span class="avatar">${esc((a.name[0] || '?').toUpperCase())}</span>${esc(a.name)}</td>
+      <td class="l name max-w-[190px]" title="${esc(a.name)}"><span class="twist" data-twist="${esc(a.key)}">${open ? '▾' : '▸'}</span><span class="avatar">${esc((a.name[0] || '?').toUpperCase())}</span>${esc(a.name)}</td>
       <td><span class="count">${a.count}</span></td>${cpuCell(a.cpu)}<td>${fmtBytes(a.rss)}</td>${gpuCell(a.gpu)}</tr>`;
     if (open) {
       const mem = a.members.slice().sort((x, y) => (y.cpu || 0) - (x.cpu || 0));
@@ -216,7 +216,7 @@ function renderTree(t, rows) {
     kids.get(parent).push(p);
   }
   for (const list of kids.values()) list.sort((a, b) => a.pid - b.pid);
-  let h = `<thead><tr><th class="l" style="width:22px"></th><th class="l">Process tree</th>${th('CPU %', 'cpu')}${th('Mem', 'rss')}</tr></thead><tbody>`;
+  let h = `<thead><tr><th class="l w-[22px]"></th><th class="l">Process tree</th>${th('CPU %', 'cpu')}${th('Mem', 'rss')}</tr></thead><tbody>`;
   let n = 0;
   const walk = (pid, prefix, depth) => {
     const list = kids.get(pid) || [];
@@ -226,7 +226,7 @@ function renderTree(t, rows) {
       const pfx = depth === 0 ? '' : prefix + (last ? '└─ ' : '├─ ');
       const e = selFind('pid', p.pid) || groupOf(p);
       h += `<tr class="${e ? 'sel' : ''}" style="${e ? `--c:${slotColor(e.slot)}` : ''}" data-kind="pid" data-id="${p.pid}" title="${esc(p.cmd)}">
-        <td class="l">${chk()}</td><td class="l name" style="max-width:300px"><span class="tree-pfx">${pfx}</span><span class="mono faint">${p.pid}</span> ${lock(p)}${esc(p.name)}</td>
+        <td class="l">${chk()}</td><td class="l name max-w-[300px]"><span class="tree-pfx">${pfx}</span><span class="mono faint">${p.pid}</span> ${lock(p)}${esc(p.name)}</td>
         ${cpuCell(p.cpu)}${memCell(p.rss, p.denied)}</tr>`;
       walk(p.pid, depth === 0 ? '' : prefix + (last ? '   ' : '│  '), depth + 1);
     });
@@ -248,7 +248,7 @@ function renderPopover() {
     <div class="prow"><span>User</span><div>${radio('mine')}${radio('all')}${radio('system')}</div></div>
     <div class="prow full"><label><input type="checkbox" id="f-hide" ${f.hideSystem ? 'checked' : ''}> Hide kernel threads &amp; system services</label></div>
     <div class="prow full"><label><input type="checkbox" id="f-gpu" ${f.gpuOnly ? 'checked' : ''}> Only processes using the GPU</label></div>
-    <div class="prow"><span>Min CPU</span><div class="slider"><input type="range" id="f-min" min="0" max="50" step="1" value="${f.minCpu}" style="flex:1"><span class="num" id="f-minv">${f.minCpu}%</span></div></div>
+    <div class="prow"><span>Min CPU</span><div class="slider"><input type="range" id="f-min" min="0" max="50" step="1" value="${f.minCpu}" class="flex-1"><span class="num" id="f-minv">${f.minCpu}%</span></div></div>
     <div class="prow"><span>Status</span><div>${st('running')}${st('sleeping')}${st('zombie')}${st('other')}</div></div>
     <div class="pfoot"><button class="btn" data-pop="reset">Reset</button><button class="btn primary" data-pop="done">Done</button></div>`;
 }
@@ -367,9 +367,9 @@ function onTick(msg) {
 }
 
 /* ------------------------------------------------------------- topbar */
-const ringCls = v => v > 90 ? 'crit' : v > 70 ? 'warn' : '';
+const gaugeCls = v => v > 90 ? 'crit' : v > 70 ? 'warn' : '';
 function meter(label, value, pct, extra = '') {
-  return `<div class="meter ${extra}"><div class="ring ${ringCls(pct)}" style="--v:${pct || 0}"></div>
+  return `<div class="meter ${extra}"><div class="gauge ${gaugeCls(pct)}" style="--v:${pct || 0}"></div>
     <div><div class="meter-label">${esc(label)}</div><div class="meter-value num">${value}</div></div></div>`;
 }
 function renderTopbar() {
@@ -436,7 +436,7 @@ function selectionBar() {
   return `<div class="focusbar">
     <span class="faint">Selected</span>
     ${S.sel.map((e, i) => `<span class="chip" style="--c:${slotColor(e.slot)}">${dot(e)}${isGroup(e) ? (e.kind === 'user' ? '👤 ' : '▣ ') : ''}${esc(e.name)} <span class="faint mono">${isGroup(e) ? '×' + (e.last ? e.last.count : '…') : e.id}</span>${e.gone ? ' <span class="badge gone">exited</span>' : ''}<span class="x" data-remove="${i}" title="Remove">×</span></span>`).join('')}
-    <span style="flex:1"></span>
+    <span class="flex-1"></span>
     <button class="btn" data-act="clear">Clear</button>
   </div>
   <div class="tabs">${[['overview', 'Overview'], ['cpu', 'CPU per core'], ['gpu', 'GPU'], ['details', 'Details']]
@@ -462,11 +462,11 @@ function renderMain() {
     h += `<div class="toolbar"><label><input type="checkbox" data-opt="children" ${S.children ? 'checked' : ''}> Include child processes</label>
       <label><input type="checkbox" data-opt="normalize" ${S.normalize ? 'checked' : ''}> Normalise CPU by cores</label>
       ${S.meta && S.meta.pss_supported ? `<label title="PSS splits memory shared between processes fairly instead of counting it once per process (Linux)"><input type="checkbox" data-opt="pss" ${S.pss ? 'checked' : ''}> Fair memory (PSS)</label>` : ''}
-      <span style="flex:1"></span>${selLegend()}</div>
+      <span class="flex-1"></span>${selLegend()}</div>
       <div class="grid g2">
         <div class="card"><div class="card-h"><h3>CPU</h3><span class="sub">${cpuUnit()} · last ${HIST} samples</span></div><div class="chart" id="c-cpu"></div></div>
         ${gpuOk ? '<div class="card"><div class="card-h"><h3>GPU</h3><span class="sub">utilisation</span></div><div class="chart" id="c-gpu"></div></div>'
-          : `<div class="card"><div class="card-h"><h3>GPU</h3></div><div class="note" style="margin-top:8px">GPU metrics unavailable. ${esc(S.meta && S.meta.gpu ? S.meta.gpu.reason : '')}</div></div>`}
+          : `<div class="card"><div class="card-h"><h3>GPU</h3></div><div class="note mt-2">GPU metrics unavailable. ${esc(S.meta && S.meta.gpu ? S.meta.gpu.reason : '')}</div></div>`}
         <div class="card"><div class="card-h"><h3>Memory</h3><span class="sub">${usePss() ? 'PSS: shared pages split between processes' : 'resident set size' + (S.sel.some(isGroup) ? ' (sum for groups)' : '')}</span></div><div class="chart" id="c-mem"></div></div>
         <div class="card"><div class="card-h"><h3>Disk I/O</h3><span class="sub">solid = read, dashed = write</span></div><div class="chart" id="c-io"></div></div>
       </div>
@@ -477,7 +477,7 @@ function renderMain() {
       || S.sel.some((a, i) => isGroup(a) && S.sel.some((b, j) => j !== i && isGroup(b) && b.kind !== a.kind));
     h += `<div class="toolbar">
       <div class="seg">${[['bars', 'Bars'], ['heatmap', 'Heatmap'], ['3d', '3D']].filter(([k]) => !(k === '3d' && isSmall())).map(([k, l]) => `<button class="${k === cpuView() ? 'on' : ''}" data-cpuview="${k}">${l}</button>`).join('')}</div>
-      <span class="faint" id="cpuinfo"></span><span style="flex:1"></span>
+      <span class="faint" id="cpuinfo"></span><span class="flex-1"></span>
       ${cpuView() === 'heatmap' ? '<span class="ramp">0% <b></b> 100%</span>' : legend([...S.sel.map(e => [label(e), slotColor(e.slot)]), ...(cpuView() === 'bars' ? [['whole system', '', 'ghost']] : [])])}
       ${cpuView() === '3d' ? `<button class="btn ${S.autoRotate ? 'primary' : ''}" data-act="rotate">⟲ Auto-rotate</button><button class="btn" data-act="resetview">Reset view</button>` : ''}
     </div>
@@ -494,17 +494,17 @@ function renderMain() {
   } else if (S.tab === 'gpu') {
     if (!gpuOk) {
       h += `<div class="card"><div class="card-h"><h3>GPU metrics unavailable</h3></div>
-        <p class="muted" style="margin:0 0 8px">${esc(S.meta && S.meta.gpu ? S.meta.gpu.reason : 'No GPU detected.')}</p>
-        <p class="faint" style="margin:0">NVIDIA: install the driver and <span class="mono">pip install -r requirements-gpu.txt</span>. AMD: install ROCm with the <span class="mono">amdsmi</span> Python package. In Docker, run with the NVIDIA Container Toolkit (<span class="mono">--gpus all</span>).</p></div>`;
+        <p class="muted m-0 mb-2">${esc(S.meta && S.meta.gpu ? S.meta.gpu.reason : 'No GPU detected.')}</p>
+        <p class="faint m-0">NVIDIA: install the NVIDIA driver (res-watch loads its NVML library at start-up). AMD: install ROCm with <span class="mono">amd-smi</span> (Linux). In Docker, run with the NVIDIA Container Toolkit (<span class="mono">--gpus all</span>).</p></div>`;
     } else {
       const devs = (S.sys && S.sys.gpus) || [];
       h += `<div class="toolbar">${isSmall() ? '' : `<div class="seg"><button class="${gpuView() === '2d' ? 'on' : ''}" data-gpuview="2d">2D</button><button class="${gpuView() === '3d' ? 'on' : ''}" data-gpuview="3d">3D</button></div>`}
-        <span class="faint">${esc(S.meta.gpu.backend)}${S.meta.gpu.driver ? ' · driver ' + esc(S.meta.gpu.driver) : ''}</span><span style="flex:1"></span>${selLegend()}</div>
+        <span class="faint">${esc(S.meta.gpu.backend)}${S.meta.gpu.driver ? ' · driver ' + esc(S.meta.gpu.driver) : ''}</span><span class="flex-1"></span>${selLegend()}</div>
         ${devs.map((g, i) => `<div class="grid g-gpu">
           <div class="card gpu-dev"><div class="card-h"><h3>GPU${g.index} · ${esc(g.name)}</h3></div>
-            <div class="chart" id="c-gauge${i}" style="height:150px"></div><div id="gpurows${i}"></div></div>
+            <div class="chart h-[150px]" id="c-gauge${i}"></div><div id="gpurows${i}"></div></div>
           <div class="card"><div class="card-h"><h3>${gpuView() === '3d' ? '3D · engine × time × utilisation' : 'Engine utilisation'}</h3><span class="sub">SM · memory controller · encoder · decoder</span></div>
-            <div class="chart" id="c-eng${i}" style="height:290px"></div></div></div>`).join('')}
+            <div class="chart h-[290px]" id="c-eng${i}"></div></div></div>`).join('')}
         <div class="grid g2">
           <div class="card"><div class="card-h"><h3>GPU memory by selection</h3><span class="sub">stacked</span></div><div class="chart" id="c-gmem"></div></div>
           <div class="card"><div class="card-h"><h3>GPU utilisation by selection</h3><span class="sub">now</span></div><div class="chart" id="c-gutil"></div></div>
@@ -544,8 +544,8 @@ function updateMain() {
           <div class="stat"><div class="k">Memory${usePss() ? ' (PSS)' : ''}</div><div class="v num">${fmtBytes(usePss() && d.pss != null ? d.pss : d.rss)}</div></div>
           <div class="stat"><div class="k">GPU</div><div class="v num">${fmtPct(d.gpu, 0)}</div></div>
           <div class="stat"><div class="k">Threads</div><div class="v num">${d.threads ?? '–'}</div></div>
-        </div><div class="faint mono ellipsis" style="margin-top:6px">${esc(isGroup(e) ? `${nproc(d.count)} · ${(d.users || []).join(', ')}` : d.cmd || '')}</div>
-        ${e.gone ? `<button class="btn" style="margin-top:8px" data-removeid="${esc(entKey(e.kind, e.id))}">Remove</button>` : ''}</div>`;
+        </div><div class="faint mono ellipsis mt-1.5">${esc(isGroup(e) ? `${nproc(d.count)} · ${(d.users || []).join(', ')}` : d.cmd || '')}</div>
+        ${e.gone ? `<button class="btn mt-2" data-removeid="${esc(entKey(e.kind, e.id))}">Remove</button>` : ''}</div>`;
     }).join('');
   } else if (S.tab === 'cpu') {
     updateCpuTab();
@@ -637,7 +637,7 @@ function appHead(e) {
       <div class="stat"><div class="k">Processes</div><div class="v num">${d.count ?? 0}</div><div class="d">${esc((d.users || []).join(', '))}</div></div>
       <div class="stat"><div class="k">Threads</div><div class="v num">${d.threads ?? '–'}</div><div class="d">across members</div></div>
       <div class="stat"><div class="k">Disk I/O</div><div class="v num">${fmtRate((d.ior || 0) + (d.iow || 0))}</div><div class="d">read ${fmtRate(d.ior)} · write ${fmtRate(d.iow)}</div></div>
-    </div><div class="faint" style="margin-top:8px">Oldest member started ${fmtAge(d.started)} ago${e.gone ? ` · <button class="btn" data-removeid="${esc(entKey(e.kind, e.id))}">Remove</button>` : ''}</div></div>`;
+    </div><div class="faint mt-2">Oldest member started ${fmtAge(d.started)} ago${e.gone ? ` · <button class="btn" data-removeid="${esc(entKey(e.kind, e.id))}">Remove</button>` : ''}</div></div>`;
 }
 
 function pidCard(e) {
@@ -649,8 +649,8 @@ function pidCard(e) {
   return `<div class="card ${e.gone ? 'exited' : ''}"><div class="card-h"><h3><span style="color:${col}">●</span> ${esc(e.name)} <span class="faint mono">${e.id}</span></h3>
     ${e.gone ? `<span class="badge gone">EXITED ${e.goneAt ? e.goneAt.toLocaleTimeString() : ''}</span>` : `<span class="badge ok">${esc(d.status || 'running')}</span>`}</div>
     <dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd class="${['Executable', 'Working dir', 'Command'].includes(k) ? 'mono' : ''}">${esc(v)}</dd>`).join('')}</dl>
-    ${d.denied ? '<p class="faint" style="margin:8px 0 0">🔒 Some fields are hidden: this process belongs to another user. Run res-watch with more privileges to see them.</p>' : ''}
-    ${e.gone ? `<button class="btn" style="margin-top:10px" data-removeid="${esc(entKey(e.kind, e.id))}">Remove</button>` : ''}</div>`;
+    ${d.denied ? '<p class="faint m-0 mt-2">🔒 Some fields are hidden: this process belongs to another user. Run res-watch with more privileges to see them.</p>' : ''}
+    ${e.gone ? `<button class="btn mt-2.5" data-removeid="${esc(entKey(e.kind, e.id))}">Remove</button>` : ''}</div>`;
 }
 
 function renderDetails() {
@@ -662,8 +662,8 @@ function renderDetails() {
     const apps = S.sel.filter(isGroup), pids = S.sel.filter(e => e.kind === 'pid');
     box.innerHTML = apps.map(e => `<section class="dsec"><div id="dhead${e.slot}"></div>
         <div class="grid g2">
-          <div class="card"><div class="card-h"><h3>CPU by member process</h3><span class="sub">${cpuUnit()} · now</span></div><div class="chart" id="c-mcpu${e.slot}" style="height:280px"></div></div>
-          <div class="card"><div class="card-h"><h3>Memory by member process</h3><span class="sub">RSS · treemap</span></div><div class="chart" id="c-mtree${e.slot}" style="height:280px"></div></div>
+          <div class="card"><div class="card-h"><h3>CPU by member process</h3><span class="sub">${cpuUnit()} · now</span></div><div class="chart h-[280px]" id="c-mcpu${e.slot}"></div></div>
+          <div class="card"><div class="card-h"><h3>Memory by member process</h3><span class="sub">RSS · treemap</span></div><div class="chart h-[280px]" id="c-mtree${e.slot}"></div></div>
         </div></section>`).join('')
       + (pids.length ? `<div class="grid g2">${pids.map(e => `<div id="dpid${e.slot}"></div>`).join('')}</div>` : '');
   }

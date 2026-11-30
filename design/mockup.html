@@ -126,9 +126,9 @@ coreHist[3] = coreHist[3].map(v => clamp(v + 10, 0, 100));
 const timeLabels = Array.from({length: N}, (_, i) => i === N - 1 ? 'now' : `-${N - 1 - i}s`);
 
 // ---------- top bar ----------
-const ringCls = v => v > 90 ? 'crit' : v > 70 ? 'warn' : '';
+const gaugeCls = v => v > 90 ? 'crit' : v > 70 ? 'warn' : '';
 function meter(label, value, pct, extra = '') {
-  return `<div class="meter ${extra}"><div class="ring ${ringCls(pct)}" style="--v:${pct}"></div>
+  return `<div class="meter ${extra}"><div class="gauge ${gaugeCls(pct)}" style="--v:${pct}"></div>
     <div><div class="meter-label">${label}</div><div class="meter-value num">${value}</div></div></div>`;
 }
 document.getElementById('meters').innerHTML =
@@ -154,7 +154,7 @@ document.getElementById('sidehead').innerHTML = `
     <div class="prow"><span>User</span><div><label><input type="radio" name="u" checked> Mine</label><label><input type="radio" name="u"> All</label><label><input type="radio" name="u"> System</label></div></div>
     <div class="prow full"><label><input type="checkbox" checked> Hide kernel threads &amp; system services</label></div>
     <div class="prow full"><label><input type="checkbox"> Only processes using the GPU</label></div>
-    <div class="prow"><span>Min CPU</span><div class="slider"><div class="track"><i style="width:4%"></i><b style="left:4%"></b></div><span class="num">2%</span></div></div>
+    <div class="prow"><span>Min CPU</span><div class="slider"><div class="track"><i class="w-[4%]"></i><b class="left-[4%]"></b></div><span class="num">2%</span></div></div>
     <div class="prow"><span>Status</span><div><label><input type="checkbox" checked> running</label><label><input type="checkbox" checked> sleeping</label><label><input type="checkbox"> zombie</label></div></div>
     <div class="prow"><span>Group by</span><div><select class="btn"><option>App (cgroup / bundle / tree)</option><option>Executable</option><option>User</option></select></div></div>
     <div class="pfoot"><button class="btn">Reset</button><button class="btn primary">Done</button></div>
@@ -162,12 +162,12 @@ document.getElementById('sidehead').innerHTML = `
 
 const ptable = document.getElementById('ptable');
 if (SIDE === 'apps') {
-  ptable.innerHTML = `<thead><tr><th class="l" style="width:22px"></th><th class="l">App</th><th>#</th><th class="sorted">CPU % ▾</th><th>Mem</th><th>GPU %</th></tr></thead><tbody>` +
+  ptable.innerHTML = `<thead><tr><th class="l w-[22px]"></th><th class="l">App</th><th>#</th><th class="sorted">CPU % ▾</th><th>Mem</th><th>GPU %</th></tr></thead><tbody>` +
     apps.map(a => {
       const c = a.key === 'chrome' ? C.s[1] : a.key === 'python' ? C.s[0] : '';
       const cls = sel && a.sel ? 'sel' : sel && a.part ? 'part' : '';
       let h = `<tr class="${cls}" style="${c ? `--c:${c}` : ''}"><td class="l"><span class="chk"></span></td>
-        <td class="l name" style="max-width:150px"><span class="twist">${a.open ? '▾' : '▸'}</span><span class="avatar">${a.L}</span>${a.key}</td>
+        <td class="l name max-w-[150px]"><span class="twist">${a.open ? '▾' : '▸'}</span><span class="avatar">${a.L}</span>${a.key}</td>
         <td><span class="count">${a.count}</span></td>${cpuCell(a.cpu)}<td>${a.mem}</td>${gpuCell(a.gpu)}</tr>`;
       if (a.open) {
         h += a.members.map(m => `<tr class="member ${sel && (a.sel || m.sel) ? 'sel' : ''}" style="--c:${c}"><td class="l"><span class="chk"></span></td>
@@ -190,7 +190,7 @@ if (SIDE === 'apps') {
     {pid: 8810, name: 'spotify', app: 'spotify', cpu: 0.4, mem: '310 M', gpu: 0}, {pid: 9101, name: 'python', app: 'python', cpu: 0.3, mem: '96 M', gpu: null},
     {pid: 6020, name: 'bash', app: 'bash', cpu: 0.0, mem: '5 M', gpu: null},
   ];
-  ptable.innerHTML = `<thead><tr><th class="l" style="width:22px"></th><th class="l">PID</th><th class="l">Name</th><th class="l">App</th><th class="sorted">CPU % ▾</th><th>Mem</th><th>GPU</th></tr></thead><tbody>` +
+  ptable.innerHTML = `<thead><tr><th class="l w-[22px]"></th><th class="l">PID</th><th class="l">Name</th><th class="l">App</th><th class="sorted">CPU % ▾</th><th>Mem</th><th>GPU</th></tr></thead><tbody>` +
     rows.map(p => `<tr class="${sel && p.sel ? 'sel' : ''}" style="${p.c ? `--c:${p.c}` : ''}"><td class="l"><span class="chk"></span></td>
       <td class="l mono faint">${p.pid}</td><td class="l name">${p.name}</td><td class="l"><span class="appbadge">${p.app}</span></td>
       ${cpuCell(p.cpu)}<td>${p.mem}</td>${gpuCell(p.gpu)}</tr>`).join('') + '</tbody>';
@@ -203,9 +203,9 @@ if (SIDE === 'apps') {
     ['│  │  └─ ', 1777, 'slack', 1.2, '540 M'], ['│  ├─ ', 1408, 'pipewire', 0.9, '24 M'], ['│  └─ ', 6020, 'bash', 0.0, '5 M'],
     ['│     ├─ ', 9134, 'python train.py', 121.0, '3.1 G', 0], ['│     └─ ', 9101, 'python tensorboard', 0.3, '96 M'], ['└─ ', 612, 'dockerd', 0.4, '88 M'],
   ];
-  ptable.innerHTML = `<thead><tr><th class="l" style="width:22px"></th><th class="l">Process tree</th><th class="sorted">CPU %</th><th>Mem</th></tr></thead><tbody>` +
+  ptable.innerHTML = `<thead><tr><th class="l w-[22px]"></th><th class="l">Process tree</th><th class="sorted">CPU %</th><th>Mem</th></tr></thead><tbody>` +
     tree.map(([pfx, pid, name, cpu, mem, s]) => `<tr class="${sel && s != null ? 'sel' : ''}" style="${s != null ? `--c:${C.s[s === 1 ? 1 : 0]}` : ''}">
-      <td class="l"><span class="chk"></span></td><td class="l name" style="max-width:250px"><span class="tree-pfx">${pfx}</span><span class="mono faint">${pid}</span> ${name}</td>
+      <td class="l"><span class="chk"></span></td><td class="l name max-w-[250px]"><span class="tree-pfx">${pfx}</span><span class="mono faint">${pid}</span> ${name}</td>
       <td>${cpu.toFixed(1)}</td><td>${mem}</td></tr>`).join('') + '</tbody>';
 }
 
@@ -232,7 +232,7 @@ function focusBar() {
   return `<div class="focusbar">
     <span class="faint">Selected</span>
     ${selected.map((p, i) => `<span class="chip" style="--c:${p.color}"><span class="dot ${p.kind === 'app' ? 'sq' : ''}"></span>${p.kind === 'app' ? '▣ ' : ''}${p.name} <span class="faint mono">${p.pid}</span><span class="x">×</span></span>`).join('')}
-    <span class="spacer" style="flex:1"></span>
+    <span class="spacer flex-1"></span>
     <button class="btn">Clear</button>
   </div>
   <div class="tabs">
@@ -251,7 +251,7 @@ if (EMPTY) {
 } else if (TAB === 'overview') {
   main.innerHTML = focusBar() + `
     <div class="toolbar"><label><input type="checkbox" checked> Include child processes</label>
-      <label><input type="checkbox"> Normalise CPU by cores</label><span class="spacer" style="flex:1"></span>${procLegend()}</div>
+      <label><input type="checkbox"> Normalise CPU by cores</label><span class="spacer flex-1"></span>${procLegend()}</div>
     <div class="grid g2">
       <div class="card"><div class="card-h"><h3>CPU</h3><span class="sub">% of one core · last 60 s</span></div><div class="chart" id="c-cpu"></div></div>
       <div class="card"><div class="card-h"><h3>GPU</h3><span class="sub">SM utilisation · GPU0</span></div><div class="chart" id="c-gpu"></div></div>
@@ -260,12 +260,12 @@ if (EMPTY) {
     </div>
     <div class="grid g2">
       ${selected.map(p => `<div class="card"><div class="card-h"><h3><span style="color:${p.color}">●</span> ${p.name} <span class="faint mono">${p.pid}</span></h3><span class="badge ok">running</span></div>
-        <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+        <div class="stats grid-cols-[repeat(4,1fr)]">
           <div class="stat"><div class="k">CPU</div><div class="v num">${p.cpu}%</div></div>
           <div class="stat"><div class="k">Memory</div><div class="v num">${p.mem}</div></div>
           <div class="stat"><div class="k">GPU</div><div class="v num">${p.gpu}%</div></div>
           <div class="stat"><div class="k">Threads</div><div class="v num">${p.threads}</div></div>
-        </div><div class="faint mono" style="margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.cmd}</div></div>`).join('')}
+        </div><div class="faint mono mt-1.5 truncate">${p.cmd}</div></div>`).join('')}
     </div>`;
   const cpuA = walk(118, 30, 60, 160), cpuB = walk(34, 14, 10, 70);
   mk('c-cpu', lineOpt([{name: 'python', data: cpuA, color: selected[0].color, areaStyle: {opacity: 0.08}},
@@ -292,12 +292,12 @@ if (EMPTY) {
     <div class="toolbar">
       <div class="seg">${[['bars','Bars'],['heatmap','Heatmap'],['3d','3D']].map(([k, l]) => `<button class="${k === VIEW ? 'on' : ''}">${l}</button>`).join('')}</div>
       <span class="faint">2 selected · 321 threads on 16 logical cores</span>
-      <span class="spacer" style="flex:1"></span>
+      <span class="spacer flex-1"></span>
       ${VIEW === 'heatmap' ? '<span class="ramp">0% <b></b> 100%</span>' : lg([...ents.map(e => [e.name, e.color]), ...(VIEW === 'bars' ? [['whole system', '', 'ghost']] : [])])}
       ${VIEW === '3d' ? '<button class="btn">⟲ Auto-rotate</button><button class="btn">Reset view</button>' : ''}
     </div>
     ${VIEW === 'heatmap'
-      ? ents.map((e, i) => `<div class="card"><div class="card-h"><h3><span style="color:${e.color}">${i ? '■' : '●'}</span> ${e.name}</h3><span class="sub">usage per core over the last 60 samples</span></div><div class="chart" id="c-heat${i}" style="height:290px"></div></div>`).join('')
+      ? ents.map((e, i) => `<div class="card"><div class="card-h"><h3><span style="color:${e.color}">${i ? '■' : '●'}</span> ${e.name}</h3><span class="sub">usage per core over the last 60 samples</span></div><div class="chart h-[290px]" id="c-heat${i}"></div></div>`).join('')
       : `<div class="card"><div class="card-h"><h3>${VIEW === 'bars' ? 'Usage per logical core — now' : '3D · core × time × usage'}</h3>
           <span class="sub">${VIEW === '3d' ? 'stacked by selection · drag to rotate · scroll to zoom' : 'stacked by selection · thread CPU time credited to the core it last ran on'}</span></div>
           <div class="chart ${VIEW === '3d' ? 'xl' : 'tall'}" id="c-main"></div></div>`}
@@ -317,15 +317,15 @@ if (EMPTY) {
 } else if (TAB === 'gpu') {
   main.innerHTML = focusBar() + `
     <div class="toolbar"><div class="seg"><button class="${VIEW === '2d' ? 'on' : ''}">2D</button><button class="${VIEW === '3d' ? 'on' : ''}">3D</button></div>
-      <span class="faint">NVIDIA driver 560.35 · NVML</span><span class="spacer" style="flex:1"></span>${procLegend()}</div>
+      <span class="faint">NVIDIA driver 560.35 · NVML</span><span class="spacer flex-1"></span>${procLegend()}</div>
     <div class="grid g-gpu">
       <div class="card gpu-dev">
         <div class="card-h"><h3>GPU0 · RTX 4070</h3><span class="badge ok">active</span></div>
-        <div class="chart" id="c-gauge" style="height:150px"></div>
+        <div class="chart h-[150px]" id="c-gauge"></div>
         <div class="rows">
           <span class="muted">Memory</span><span class="num">6.1 / 12.0 GB</span>
         </div>
-        <div class="meterbar"><i style="width:51%"></i></div>
+        <div class="meterbar"><i class="w-[51%]"></i></div>
         <div class="rows">
           <span class="muted">Temperature</span><span class="num">64 °C</span>
           <span class="muted">Power</span><span class="num">142 / 200 W</span>
@@ -389,7 +389,7 @@ if (EMPTY) {
     ['renderer 4877', 150], ['extension 4740', 120], ['utility · network 4870', 62], ['utility · audio 4881', 40], ['14 others', 1060]];
   main.innerHTML = focusBar() + `
     <div class="card"><div class="card-h"><h3><span class="avatar" style="background:${col};color:#fff">C</span>chrome <span class="faint">· app · 23 processes</span></h3><span class="badge ok">running</span></div>
-      <div class="stats" style="grid-template-columns:repeat(6,1fr)">
+      <div class="stats grid-cols-[repeat(6,1fr)]">
         <div class="stat"><div class="k">CPU</div><div class="v num">34.2%</div><div class="d">2.1% of all cores</div></div>
         <div class="stat"><div class="k">Memory</div><div class="v num">2.8 GB</div><div class="d">17% of RAM</div></div>
         <div class="stat"><div class="k">GPU</div><div class="v num">4%</div><div class="d">310 MB VRAM</div></div>
@@ -397,16 +397,16 @@ if (EMPTY) {
         <div class="stat"><div class="k">Threads</div><div class="v num">312</div><div class="d">across members</div></div>
         <div class="stat"><div class="k">Disk I/O</div><div class="v num">88 KB/s</div><div class="d">read 60 · write 28</div></div>
       </div>
-      <div class="faint" style="margin-top:8px">Grouped by cgroup <span class="mono">app-gnome-google-chrome-4702.scope</span> · user abi · started 2h 14m ago</div></div>
+      <div class="faint mt-2">Grouped by cgroup <span class="mono">app-gnome-google-chrome-4702.scope</span> · user abi · started 2h 14m ago</div></div>
     <div class="grid g2">
-      <div class="card"><div class="card-h"><h3>CPU by member process</h3><span class="sub">% of one core · now</span></div><div class="chart" id="c-mcpu" style="height:300px"></div></div>
-      <div class="card"><div class="card-h"><h3>Memory by member process</h3><span class="sub">RSS · treemap</span></div><div class="chart" id="c-mtree" style="height:300px"></div></div>
+      <div class="card"><div class="card-h"><h3>CPU by member process</h3><span class="sub">% of one core · now</span></div><div class="chart h-[300px]" id="c-mcpu"></div></div>
+      <div class="card"><div class="card-h"><h3>Memory by member process</h3><span class="sub">RSS · treemap</span></div><div class="chart h-[300px]" id="c-mtree"></div></div>
     </div>
     <div class="grid g2">
       <div class="card"><div class="card-h"><h3><span style="color:${selected[0].color}">●</span> python <span class="faint mono">9134</span></h3><span class="badge ok">running</span></div>
         <dl class="kv"><dt>App</dt><dd>python (2 processes)</dd><dt>User</dt><dd>abi</dd><dt>Uptime</dt><dd>5m 02s</dd><dt>Threads</dt><dd>9</dd><dt>Command</dt><dd class="mono">python train.py --epochs 40 --batch 64</dd></dl></div>
       <div class="card exited"><div class="card-h"><h3><span style="color:${C.s[2]}">●</span> make <span class="faint mono">7702</span></h3><span class="badge gone">EXITED 12:41:07</span></div>
-        <p class="muted" style="margin:0">Series kept until removed. <button class="btn">Remove</button></p></div>
+        <p class="muted m-0">Series kept until removed. <button class="btn">Remove</button></p></div>
     </div>`;
   const cpuM = [['renderer 4821', 18.1], ['gpu-process 4790', 9.4], ['chrome (main) 4702', 4.2], ['renderer 4855', 1.6], ['utility · network 4870', 0.5], ['18 others', 0.4]].reverse();
   mk('c-mcpu', {animation: false, grid: {left: 150, right: 50, top: 6, bottom: 22},

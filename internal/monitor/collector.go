@@ -231,18 +231,22 @@ func New(g gpu.Backend) *Collector {
 }
 
 // currentUser mirrors Python's getpass.getuser(): LOGNAME, USER, LNAME, USERNAME, then the account name.
+//
+// On Windows it is DOMAIN\user, the form process owners have, so the UI's "Mine"
+// filter (process user == meta.user) matches your own processes.
 func currentUser() string {
+	if runtime.GOOS == "windows" {
+		if u, err := user.Current(); err == nil && strings.Contains(u.Username, `\`) {
+			return u.Username
+		}
+	}
 	for _, k := range []string{"LOGNAME", "USER", "LNAME", "USERNAME"} {
 		if v := os.Getenv(k); v != "" {
 			return v
 		}
 	}
 	if u, err := user.Current(); err == nil {
-		name := u.Username
-		if i := strings.LastIndex(name, `\`); i >= 0 && runtime.GOOS == "windows" {
-			name = name[i+1:]
-		}
-		return name
+		return u.Username
 	}
 	return "?"
 }

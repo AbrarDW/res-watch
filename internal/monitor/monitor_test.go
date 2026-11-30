@@ -106,6 +106,13 @@ func TestSnapshotContainsOwnProcess(t *testing.T) {
 	if p.User == nil || *p.User == "" {
 		t.Fatal("own user unknown")
 	}
+	// the UI's "Mine" filter compares process users with meta.user
+	if c.Meta()["user"] != *p.User {
+		t.Fatalf("meta.user %q != own process user %q", c.Meta()["user"], *p.User)
+	}
+	if p.System {
+		t.Fatal("own process must not be a system process")
+	}
 	sys := snap.System
 	if len(sys["per_core"].([]float64)) != c.NCPU {
 		t.Fatalf("per_core: %v", sys["per_core"])

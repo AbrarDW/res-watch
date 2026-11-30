@@ -14,3 +14,4 @@ dist/
 tests/e2e/node_modules/
 tests/e2e/package-lock.json
 /bin/
+web/node_modules/

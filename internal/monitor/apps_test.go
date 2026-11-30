@@ -21,11 +21,11 @@ func TestNormalizeName(t *testing.T) {
 
 func TestCgroupApp(t *testing.T) {
 	for text, want := range map[string]string{
-		"0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-gnome-firefox-4242.scope":                       "firefox",
-		"0::/user.slice/user-1000.slice/user@1000.service/app.slice/snap.slack.slack-1b2c3d.scope":                       "slack",
-		"0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-flatpak-org.mozilla.Thunderbird-99.scope":        "thunderbird",
+		"0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-gnome-firefox-4242.scope":                               "firefox",
+		"0::/user.slice/user-1000.slice/user@1000.service/app.slice/snap.slack.slack-1b2c3d.scope":                              "slack",
+		"0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-flatpak-org.mozilla.Thunderbird-99.scope":               "thunderbird",
 		`0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-gnome\x2dterminal\x2dserver.slice/vte-spawn-0a1b.scope`: "",
-		"0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-gnome-code-777.scope":                            "",
+		"0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-gnome-code-777.scope":                                   "",
 		"0::/system.slice/docker.service": "",
 		"":                                "",
 	} {
