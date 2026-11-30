@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Generate every reverse-proxy config with the setup wizard and check that the
 # real server accepts it (syntax + modules), inside the official containers.
-#   scripts/ci/check-proxy-configs.sh            needs: docker, openssl, python with reswatch deps
+#   scripts/ci/check-proxy-configs.sh            needs: docker, openssl, python3, and bin/reswatch (go build -o bin/reswatch ./cmd/reswatch)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 PY=${PYTHON:-python3}
+RW=${RESWATCH:-./bin/reswatch}
 WORK=$(mktemp -d)
 trap 'docker rm -f rw-traefik >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
 DOMAIN=mon.example.com
@@ -17,7 +18,7 @@ gen() {  # gen <name> <proxy> <run> <base-path>
   local args=(--yes --where vps --proxy "$1" --run "$2" --domain "$DOMAIN" --https have --auth builtin
               --output-dir "$dir" --config-dir "$dir/cfg")
   [ -n "$3" ] && args+=(--base-path "$3")
-  "$PY" -m reswatch setup "${args[@]}" >/dev/null
+  "$RW" setup "${args[@]}" >/dev/null
   echo "$dir"
 }
 

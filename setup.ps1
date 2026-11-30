@@ -1,17 +1,17 @@
 # res-watch installer for Windows (PowerShell).
 #   powershell -ExecutionPolicy Bypass -File setup.ps1
 #   powershell -ExecutionPolicy Bypass -File setup.ps1 --where local --os windows --start autostart --yes
-# Creates .venv, installs dependencies, then runs `python -m reswatch setup <args>`.
+# Builds bin\reswatch.exe with Go, then runs `bin\reswatch.exe setup <args>`.
 #
-# Output: in an interactive console you get a progress bar (Write-Progress) and pip's
-# progress bars. With --yes / -y, redirected output, or CI set, output is plain text.
+# Output: in an interactive console you get a progress bar (Write-Progress).
+# With --yes / -y, redirected output, or CI set, output is plain text.
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 
 $Total = 5
 $Fancy = [Environment]::UserInteractive -and -not [Console]::IsOutputRedirected -and -not $env:CI
 foreach ($a in $args) { if ($a -eq "--yes" -or $a -eq "-y") { $Fancy = $false } }
-if ($Fancy) { $PipOut = @("--progress-bar", "on") } else { $PipOut = @("--progress-bar", "off", "--quiet"); $ProgressPreference = "SilentlyContinue" }
+if (-not $Fancy) { $ProgressPreference = "SilentlyContinue" }
 
 function Step([int]$n, [string]$text) {
     Write-Host ("[{0}/{1}] {2}" -f $n, $Total, $text)
@@ -22,50 +22,36 @@ function Step([int]$n, [string]$text) {
 function Info([string]$text) { Write-Host "      $text" }
 function Check([string]$what) { if ($LASTEXITCODE -ne 0) { Write-Progress -Activity "res-watch setup" -Completed; Write-Error "$what failed (exit $LASTEXITCODE)"; exit 1 } }
 
-# ---------------------------------------------------------------- 1. python
-Step 1 "Checking Python"
-$pyExe = $null; $pyArgs = @()
-foreach ($c in @($env:PYTHON, "py -3", "python", "python3")) {
-    if (-not $c) { continue }
-    $parts = @($c.Split(" ", [StringSplitOptions]::RemoveEmptyEntries))
-    $rest = @(if ($parts.Count -gt 1) { $parts[1..($parts.Count - 1)] })
-    try {
-        & $parts[0] @rest -c "import sys; sys.exit(sys.version_info < (3, 10))" 2>$null
-        if ($LASTEXITCODE -eq 0) { $pyExe = $parts[0]; $pyArgs = $rest; break }
-    } catch { }
+# -------------------------------------------------------------------- 1. go
+Step 1 "Checking Go"
+$go = if ($env:GO) { $env:GO } else { "go" }
+if (-not (Get-Command $go -ErrorAction SilentlyContinue)) {
+    Write-Error "Go is required to build res-watch (https://go.dev/dl/, or set GO to the path of go.exe)"; exit 1
 }
-if (-not $pyExe) { Write-Error "Python 3.10 or newer is required (https://www.python.org/downloads/)"; exit 1 }
-Info ("found " + (& $pyExe @pyArgs --version 2>&1))
+$need = (Select-String -Path go.mod -Pattern '^go (\S+)').Matches[0].Groups[1].Value
+Info ("found " + (& $go version) + "; go.mod needs $need or newer (older Go downloads it automatically)")
 
-# ------------------------------------------------------------------ 2. venv
-Step 2 "Creating virtual environment (.venv)"
-if (Test-Path ".venv\Scripts\python.exe") {
-    Info "already exists, reusing it"
-} else {
-    Info "creating .venv"
-    & $pyExe @pyArgs -m venv .venv; Check "creating the venv"
-}
-$vpy = ".venv\Scripts\python.exe"
-Info "updating pip"
-& $vpy -m pip install --quiet --upgrade pip; Check "updating pip"
+# --------------------------------------------------------------- 2. modules
+Step 2 "Downloading Go modules"
+Info "go mod download"
+& $go mod download; Check "downloading Go modules"
 
-# ------------------------------------------------------------------ 3. deps
-Step 3 "Installing dependencies (requirements.txt)"
-& $vpy -m pip install @PipOut -r requirements.txt; Check "installing dependencies"
-Info "installing res-watch (editable)"
-& $vpy -m pip install --quiet --no-deps -e .; Check "installing res-watch"
+# ----------------------------------------------------------------- 3. build
+Step 3 "Building res-watch (bin\reswatch.exe)"
+Info "go build"
+$env:CGO_ENABLED = "0"
+& $go build -trimpath -o bin\reswatch.exe .\cmd\reswatch; Check "building res-watch"
 
 # ------------------------------------------------------------------- 4. gpu
 Step 4 "GPU support"
 if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
-    Info "NVIDIA GPU detected: installing NVML bindings"
-    & $vpy -m pip install @PipOut -r requirements-gpu.txt; Check "installing GPU support"
+    Info "NVIDIA GPU detected: res-watch loads the driver's NVML library at start-up, nothing to install"
 } else {
-    Info "skipped (no nvidia-smi found; the GPU tab will say metrics are unavailable)"
+    Info "no nvidia-smi found; the GPU tab will say metrics are unavailable"
 }
 
 # ---------------------------------------------------------------- 5. wizard
 Step 5 "Running the setup wizard"
 if ($Fancy) { Write-Progress -Activity "res-watch setup" -Completed }   # don't cover the wizard's prompts
-& $vpy -m reswatch setup @args
+& .\bin\reswatch.exe setup @args
 exit $LASTEXITCODE

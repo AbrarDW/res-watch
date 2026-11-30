@@ -15,20 +15,28 @@ concurrency:
 
 jobs:
   test:
-    name: pytest (${{ matrix.os }}, Python ${{ matrix.python }})
+    name: go test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-go@v7
         with:
-          python-version: ${{ matrix.python }}
-      - run: python -m pip install -r requirements-dev.txt
-      - run: python -m pytest -q -rs
+          go-version-file: go.mod
+      - name: gofmt
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - name: Cross-compile for the other platforms
+        if: runner.os == 'Linux'
+        run: |
+          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/reswatch
+          done
 
   setup-scripts:
     name: setup script (${{ matrix.name }})
@@ -46,9 +54,9 @@ jobs:
         shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-go@v7
         with:
-          python-version: "3.12"
+          go-version-file: go.mod
       - name: Run the installer non-interactively
         if: matrix.shell == 'bash'
         run: |
@@ -67,13 +75,13 @@ jobs:
       - name: Start the installed app and hit it
         if: matrix.shell == 'bash'
         run: |
-          .venv/bin/python -m reswatch --port 8123 &
+          ./bin/reswatch --port 8123 &
           for i in $(seq 1 40); do curl -fsS http://127.0.0.1:8123/healthz && break; sleep 0.5; done
-          curl -fsS http://127.0.0.1:8123/api/processes | python -c "import json,sys; d=json.load(sys.stdin); assert len(d) > 3, d; print(len(d), 'processes')"
+          curl -fsS http://127.0.0.1:8123/api/processes | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d) > 3, d; print(len(d), 'processes')"
       - name: Start the installed app and hit it
         if: matrix.shell != 'bash'
         run: |
-          $p = Start-Process -FilePath .venv\Scripts\python.exe -ArgumentList '-m','reswatch','--port','8123' -PassThru -WindowStyle Hidden
+          $p = Start-Process -FilePath bin\reswatch.exe -ArgumentList '--port','8123' -PassThru -WindowStyle Hidden
           $ok = $false
           foreach ($i in 1..40) { try { Invoke-RestMethod http://127.0.0.1:8123/healthz | Out-Null; $ok = $true; break } catch { Start-Sleep -Milliseconds 500 } }
           if (-not $ok) { throw "server did not start" }
@@ -87,10 +95,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-go@v7
         with:
-          python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
+          go-version-file: go.mod
+      - run: CGO_ENABLED=0 go build -o bin/reswatch ./cmd/reswatch
       - run: scripts/ci/docker-smoke.sh
 
   proxy-configs:
@@ -98,10 +106,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-go@v7
         with:
-          python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
+          go-version-file: go.mod
+      - run: CGO_ENABLED=0 go build -o bin/reswatch ./cmd/reswatch
       - run: scripts/ci/check-proxy-configs.sh
 
   browser:
@@ -109,14 +117,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-go@v7
         with:
-          python-version: "3.12"
+          go-version-file: go.mod
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - run: node --check static/app.js && node --check static/charts.js && node --check tests/e2e/smoke.cjs
-      - run: python -m pip install -r requirements.txt
+      - name: static/style.css matches web/tailwind.css (Tailwind CSS v4 build)
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          git diff --exit-code -- ../static/style.css || { echo "static/style.css is stale: run 'cd web && npm run build' and commit it"; exit 1; }
+      - run: CGO_ENABLED=0 go build -o bin/reswatch ./cmd/reswatch
       - name: Install Playwright + Chromium
         working-directory: tests/e2e
         run: |
@@ -125,11 +139,11 @@ jobs:
       - name: Start servers (no login on :8000, login on :8002) and two busy processes
         run: |
           export RESWATCH_CONFIG_DIR="$RUNNER_TEMP/cfg"
-          echo 'ci-browser-password' | python -m reswatch set-password --username admin --password-stdin
-          python -m reswatch --port 8000 > "$RUNNER_TEMP/srv.log" 2>&1 &
-          python -m reswatch --port 8002 --auth on > "$RUNNER_TEMP/srv-auth.log" 2>&1 &
-          python -c "while True: pass" & echo "BURN1=$!" >> "$GITHUB_ENV"
-          python -c "while True: pass" & echo "BURN2=$!" >> "$GITHUB_ENV"
+          echo 'ci-browser-password' | ./bin/reswatch set-password --username admin --password-stdin
+          ./bin/reswatch --port 8000 > "$RUNNER_TEMP/srv.log" 2>&1 &
+          ./bin/reswatch --port 8002 --auth on > "$RUNNER_TEMP/srv-auth.log" 2>&1 &
+          python3 -c "while True: pass" & echo "BURN1=$!" >> "$GITHUB_ENV"
+          python3 -c "while True: pass" & echo "BURN2=$!" >> "$GITHUB_ENV"
           for p in 8000 8002; do for i in $(seq 1 40); do curl -fsS http://127.0.0.1:$p/healthz && break; sleep 0.5; done; done
       - name: Smoke test, no login
         working-directory: tests/e2e

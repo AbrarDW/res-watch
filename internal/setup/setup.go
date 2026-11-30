@@ -961,7 +961,7 @@ func writeFiles(a *asker, files []outFile) error {
 func RunWizard(args *Args, sio *IO) error {
 	configDir := config.DefaultConfigDir()
 	if args.ConfigDir != "" {
-		configDir = config.ExpandUser(args.ConfigDir)
+		configDir = filepath.Clean(config.ExpandUser(args.ConfigDir))
 	}
 	home := args.Home
 	if home == "" {

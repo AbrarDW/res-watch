@@ -1,6 +1,6 @@
 # res-watch
 
-See what each **app or process** on a machine is using, live: CPU (including **per core**), GPU, memory and disk I/O, in 2D and 3D charts. The backend is Python (FastAPI + psutil) and the frontend is a web UI. It runs on your laptop or on a VPS.
+See what each **app or process** on a machine is using, live: CPU (including **per core**), GPU, memory and disk I/O, in 2D and 3D charts. It is a single Go binary with the web UI built in (ECharts charts, styled with Tailwind CSS v4), and it runs on your laptop or on a VPS: Linux, macOS or Windows.
 
 ![Overview: two processes and the python app selected](docs/screenshots/overview.png)
 
@@ -9,7 +9,7 @@ See what each **app or process** on a machine is using, live: CPU (including **p
 - **Charts start with history:** the server keeps the last minute for every process, so a newly selected item shows it straight away, and your selection comes back after a page reload.
 - **Everything you select is shown together:** tick several apps and/or processes and each one gets its own colour in every chart and its own section in Details.
 - **CPU per core:** bars stacked by selection over whole-system usage, one core × time heatmap per selection, and a rotatable 3D view stacked by selection (it keeps your camera angle; hidden on phones narrower than 480px). Per-process per-core usage is Linux only, see [Notes](#notes).
-- **GPU:** utilisation, memory, temperature, power, and the SM, memory, encoder and decoder engines, plus GPU use per process. NVIDIA is supported via NVML; AMD support is best effort via `amdsmi`.
+- **GPU:** utilisation, memory, temperature, power, and the SM, memory, encoder and decoder engines, plus GPU use per process. NVIDIA is supported via NVML; AMD support is best effort via `amd-smi`. Both libraries come with the driver and are loaded at start-up, so there is nothing extra to install.
 - **Details:** for an app, CPU per member process and a memory treemap; for a process, its command line, user, threads and open files.
 - **Built-in login** for remote servers. It is off on localhost.
 
@@ -36,13 +36,13 @@ On Windows (PowerShell):
 powershell -ExecutionPolicy Bypass -File setup.ps1
 ```
 
-The setup script creates `.venv`, installs the dependencies (plus GPU support when `nvidia-smi` is present), and then asks:
+You need [Go](https://go.dev/dl/) 1.26 or newer to build it (an older Go downloads the right version by itself). The setup script builds `bin/reswatch` (`bin\reswatch.exe` on Windows), and then asks:
 
 1. **Where will you run it?** Local machine only / VPS or remote server / both.
 2. **Local:** which OS, and how it should start: manually, at login (systemd user service, LaunchAgent or Task Scheduler), or with Docker.
 3. **VPS:** how it runs (systemd, `docker run`, Docker Compose or tmux), what sits in front (SSH tunnel, Caddy, nginx, Traefik, Apache, Cloudflare Tunnel/Access or other), whether HTTPS and a domain are already set up, and whether to use the built-in login or your proxy's SSO.
 
-The script shows numbered steps (`[1/5] Checking Python` … `[5/5] Running the setup wizard`). In a terminal, the steps that print nothing show a spinner and pip shows its progress bars; with `--yes`, piped output, or `CI` set, the output is plain text so logs stay clean. The wizard shows `Question X of Y`, where Y updates as your answers open or skip follow-up questions. It lists each file as `[i/N] wrote …`.
+The script shows numbered steps (`[1/5] Checking Go` … `[5/5] Running the setup wizard`). In a terminal, the slow steps show a spinner; with `--yes`, piped output, or `CI` set, the output is plain text so logs stay clean. The wizard shows `Question X of Y`, where Y updates as your answers open or skip follow-up questions. It lists each file as `[i/N] wrote …`.
 
 It generates **only** the files that match your answers and prints the next steps. Re-run it any time; your previous answers become the defaults, and it shows a diff before it changes a file.
 
@@ -52,15 +52,15 @@ Every question has a flag, so setup can also run without prompts:
 ./setup.sh --yes --where vps --run compose --proxy caddy --domain mon.example.com --https docs --auth builtin
 ```
 
-Run `python -m reswatch setup --help` to see all options.
+Run `bin/reswatch setup --help` to see all options.
 
 ## Running locally
 
 ```bash
-.venv/bin/python -m reswatch
+bin/reswatch            # Windows: bin\reswatch.exe
 ```
 
-Then open http://localhost:8000. By default it listens on `127.0.0.1:8000` only, with no login.
+Then open http://localhost:8000. The binary is self-contained: copy it anywhere and run it. To build it yourself: `go build -o bin/reswatch ./cmd/reswatch`. By default it listens on `127.0.0.1:8000` only, with no login.
 
 | Option | Env var | Default | |
 |---|---|---|---|
@@ -80,7 +80,7 @@ Settings are applied in this order, with later ones winning: defaults, then `con
 
 - Linux: `~/.config/systemd/user/reswatch.service`, enabled with `systemctl --user enable --now reswatch`.
 - macOS: `~/Library/LaunchAgents/dev.reswatch.plist`, loaded with `launchctl load -w …`.
-- Windows: a Task Scheduler task created with `schtasks /Create /TN res-watch /SC ONLOGON …`. The setup output shows the full command.
+- Windows: a Task Scheduler task created with `schtasks /Create /TN res-watch /SC ONLOGON …`. It starts the binary through `conhost.exe --headless`, so no console window opens. The setup output shows the full command.
 
 **Docker on your own machine:** setup writes a `Dockerfile` and prints the `docker run` command. The command includes `--pid=host`, which the container needs to see your processes, and `-p 127.0.0.1:8000:8000` so the port is not exposed.
 
@@ -107,13 +107,13 @@ How it runs on the server:
   sudo systemctl enable --now reswatch
   ```
 
-- **Docker / Compose:** `Dockerfile`, plus `docker-compose.yml` if you chose Compose. Both use `pid: host` / `--pid=host` to see the host's processes, publish only on `127.0.0.1`, and run with a read-only filesystem and all capabilities dropped. GPU metrics need the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/) (`--gpus all`; the GPU lines are added automatically when a GPU is detected).
+- **Docker / Compose:** `Dockerfile` (it compiles the binary and copies it into a ~50 MB distroless image), plus `docker-compose.yml` if you chose Compose. Both use `pid: host` / `--pid=host` to see the host's processes, publish only on `127.0.0.1`, and run with a read-only filesystem and all capabilities dropped. GPU metrics need the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/) (`--gpus all`; the GPU lines are added automatically when a GPU is detected).
 - **tmux:** setup prints the command to run.
 
 **Login** (single admin user):
 
 ```bash
-.venv/bin/python -m reswatch set-password
+bin/reswatch set-password
 ```
 
 This prompts for the password without echoing it and writes `~/.config/reswatch/auth.json` with mode 0600. The file stores only a salted scrypt hash.
@@ -121,7 +121,7 @@ This prompts for the password without echoing it and writes `~/.config/reswatch/
 To configure the login with env vars instead, run:
 
 ```bash
-.venv/bin/python -m reswatch hash-password
+bin/reswatch hash-password
 ```
 
 Put its output in `RESWATCH_USERNAME`, `RESWATCH_PASSWORD_HASH` and `RESWATCH_SECRET_KEY`.
@@ -152,19 +152,22 @@ sudo ufw enable
 What's left to do, and in what order, is in [`docs/ROADMAP.md`](docs/ROADMAP.md). To pick the work up on another machine, start with [`docs/HANDOFF.md`](docs/HANDOFF.md).
 
 ```bash
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest
+go test ./...                              # unit, API and WebSocket tests
+go build -o bin/reswatch ./cmd/reswatch    # the binary (CGO_ENABLED=0 works everywhere)
+cd web && npm install && npm run build     # only after changing styles: rebuilds static/style.css
 ```
 
-- `reswatch/`
-  - `monitor.py`: sampling
-  - `percore.py`: per-core attribution
-  - `apps.py`: grouping into apps
-  - `gpu.py`: GPU metrics
-  - `auth.py`: login
-  - `main.py`: API and WebSocket
-  - `setup_wizard.py` and `templates/`: the setup script
-- `static/`: frontend (ECharts 5.6 and ECharts-GL 2.0.9 are vendored in `static/vendor/`, so it works offline)
+- `cmd/reswatch/`: the binary's `main`
+- `internal/`
+  - `monitor/`: sampling (Linux `/proc`, one system snapshot per tick on Windows, gopsutil on macOS), per-core attribution, grouping into apps
+  - `gpu/`: GPU metrics (NVML and amd-smi, loaded at run time without cgo)
+  - `auth/`: login
+  - `server/`: API and WebSocket
+  - `config/`: settings layering
+  - `setup/` and `templates/`: the setup wizard
+  - `cli/`: the command line
+- `static/`: frontend, embedded in the binary (ECharts 5.6 and ECharts-GL 2.0.9 are vendored in `static/vendor/`, so it works offline)
+- `web/tailwind.css`: the styles, built with Tailwind CSS v4 into `static/style.css` (the built file is committed, so building the binary needs no Node)
 - `design/`: the static mockup with sample data (16 cores, a GPU) and its reference images; rebuild them with `node design/render.js`
 - `docs/screenshots/`: real screenshots used in this README
 

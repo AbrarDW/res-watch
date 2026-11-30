@@ -2,11 +2,11 @@
 # res-watch installer for Linux and macOS.
 #   ./setup.sh                 interactive: asks where/how you'll run it
 #   ./setup.sh --where local --os linux --start autostart --yes    (non-interactive)
-# Creates .venv, installs dependencies, then runs `python -m reswatch setup "$@"`.
+# Builds bin/reswatch with Go, then runs `bin/reswatch setup "$@"`.
 #
-# Output: on a terminal you get pip's progress bars and a spinner for slow steps.
-# With --yes / -y, when stdout is not a terminal, or when CI is set, output is
-# plain text (no spinner, no progress bars) so logs stay clean.
+# Output: on a terminal you get a spinner for slow steps. With --yes / -y, when
+# stdout is not a terminal, or when CI is set, output is plain text (no spinner)
+# so logs stay clean.
 set -eu
 cd "$(dirname "$0")"
 
@@ -17,7 +17,6 @@ FANCY=1
 for a in "$@"; do
   case "$a" in --yes|-y) FANCY=0 ;; esac
 done
-if [ "$FANCY" = 1 ]; then PIP_OUT="--progress-bar on"; else PIP_OUT="--progress-bar off --quiet"; fi
 
 step() { printf '[%s/%s] %s\n' "$1" "$TOTAL" "$2"; }
 info() { printf '      %s\n' "$1"; }
@@ -52,46 +51,33 @@ run_long() {
   return "$rc"
 }
 
-# ---------------------------------------------------------------- 1. python
-step 1 "Checking Python"
-pick_python() {
-  for c in ${PYTHON:-} python3 python; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
-      echo "$c"; return 0
-    fi
-  done
-  return 1
-}
-PY=$(pick_python) || { echo "error: Python 3.10 or newer is required (set PYTHON=/path/to/python3)" >&2; exit 1; }
-info "found $($PY --version 2>&1) ($(command -v "$PY"))"
-
-# ------------------------------------------------------------------ 2. venv
-step 2 "Creating virtual environment (.venv)"
-if [ -x .venv/bin/python ]; then
-  info "already exists, reusing it"
-else
-  run_long "creating .venv" "$PY" -m venv .venv \
-    || { echo "error: could not create a venv (Debian/Ubuntu: sudo apt install python3-venv)" >&2; exit 1; }
+# -------------------------------------------------------------------- 1. go
+step 1 "Checking Go"
+GO=${GO:-go}
+if ! command -v "$GO" >/dev/null 2>&1; then
+  echo "error: Go is required to build res-watch (https://go.dev/dl/, or set GO=/path/to/go)" >&2
+  exit 1
 fi
-VPY=.venv/bin/python
-run_long "updating pip" "$VPY" -m pip install --quiet --upgrade pip
+NEED=$(sed -n 's/^go \([0-9.]*\).*/\1/p' go.mod)
+info "found $("$GO" version) ($(command -v "$GO")); go.mod needs $NEED or newer (older Go downloads it automatically)"
 
-# ------------------------------------------------------------------ 3. deps
-step 3 "Installing dependencies (requirements.txt)"
-# shellcheck disable=SC2086  # PIP_OUT is intentionally split into flags
-"$VPY" -m pip install $PIP_OUT -r requirements.txt
-run_long "installing res-watch (editable)" "$VPY" -m pip install --quiet --no-deps -e .
+# --------------------------------------------------------------- 2. modules
+step 2 "Downloading Go modules"
+run_long "go mod download" "$GO" mod download
+
+# ----------------------------------------------------------------- 3. build
+step 3 "Building res-watch (bin/reswatch)"
+mkdir -p bin
+run_long "go build" env CGO_ENABLED=0 "$GO" build -trimpath -o bin/reswatch ./cmd/reswatch
 
 # ------------------------------------------------------------------- 4. gpu
 step 4 "GPU support"
 if command -v nvidia-smi >/dev/null 2>&1; then
-  info "NVIDIA GPU detected: installing NVML bindings"
-  # shellcheck disable=SC2086
-  "$VPY" -m pip install $PIP_OUT -r requirements-gpu.txt
+  info "NVIDIA GPU detected: res-watch loads the driver's NVML library at start-up, nothing to install"
 else
-  info "skipped (no nvidia-smi found; the GPU tab will say metrics are unavailable)"
+  info "no nvidia-smi found; the GPU tab will say metrics are unavailable (AMD: install ROCm with amd-smi)"
 fi
 
 # ---------------------------------------------------------------- 5. wizard
 step 5 "Running the setup wizard"
-exec "$VPY" -m reswatch setup "$@"
+exec ./bin/reswatch setup "$@"
