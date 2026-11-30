@@ -9,7 +9,7 @@ See what each **app or process** on a machine is using, live: CPU (including **p
 - **Charts start with history:** the server keeps the last minute for every process, so a newly selected item shows it straight away, and your selection comes back after a page reload.
 - **Everything you select is shown together:** tick several apps and/or processes and each one gets its own colour in every chart and its own section in Details.
 - **CPU per core:** bars stacked by selection over whole-system usage, one core × time heatmap per selection, and a rotatable 3D view stacked by selection (it keeps your camera angle; hidden on phones narrower than 480px). Per-process per-core usage is Linux only, see [Notes](#notes).
-- **GPU:** utilisation, memory, temperature, power, and the SM, memory, encoder and decoder engines, plus GPU use per process. NVIDIA is supported via NVML; AMD support is best effort via `amd-smi`. Both libraries come with the driver and are loaded at start-up, so there is nothing extra to install.
+- **GPU:** every GPU in the machine, **integrated ones included** (Intel, AMD APUs, Apple silicon), each marked integrated or discrete: utilisation, memory, temperature, power, and the engines (SM / memory controller / encoder / decoder on NVIDIA; 3D, video encode and video decode on others), plus GPU use per process. A sleeping laptop dGPU shows as "asleep". Nothing extra to install: see [Notes](#notes) for where each figure comes from.
 - **Details:** for an app, CPU per member process and a memory treemap; for a process, its command line, user, threads and open files.
 - **Built-in login** for remote servers. It is off on localhost.
 
@@ -145,7 +145,11 @@ sudo ufw enable
 - **App memory** is the sum of the members' RSS by default, so shared pages are counted more than once. On Linux, tick **Fair memory (PSS)** on the Overview tab to split shared pages between the processes using them instead; it is sampled only for what you have selected, and the Details tab shows both.
 - **Permissions:** run as a normal user and you'll see everything about your own processes. For other users' processes, some fields (I/O, executable path) show 🔒 n/a unless res-watch runs with more privileges.
 - **How processes are grouped into apps:** first macOS `.app` bundles, then Linux systemd/snap/flatpak app scopes (except terminal-like launchers), then the process tree: a process joins its parent if they share an executable or a non-generic install folder.
-- **GPU:** if no NVIDIA or AMD driver is found, the GPU tab says "GPU metrics unavailable" and everything else keeps working.
+- **GPU sources:**
+  - **Windows:** every GPU through the counters Task Manager uses (busy % per engine, dedicated and shared memory, per-process use); NVIDIA cards also through the driver's NVML library for temperature, power, clock and fan. NVML is read on its own thread because the driver can take hundreds of milliseconds to answer.
+  - **Linux:** NVIDIA through NVML; AMD through `amd-smi` when installed, otherwise through the amdgpu driver's sysfs files (busy %, VRAM/GTT, temperature, power, clock); Intel and other GPUs through the kernel's DRM interfaces (clock from sysfs, busy % and per-process use from `/proc/<pid>/fdinfo`, Linux 5.19+). Without root, an Intel GPU's busy % counts only processes you can see (your own). A runtime-suspended GPU is reported asleep and not woken up by polling.
+  - **macOS:** Apple silicon, Intel and AMD GPUs through IOKit's accelerator statistics (`ioreg`). macOS has no public per-process GPU figure.
+  - If no GPU is found, the GPU tab says "GPU metrics unavailable" and everything else keeps working.
 
 ## Development
 
@@ -160,7 +164,7 @@ cd web && npm install && npm run build     # only after changing styles: rebuild
 - `cmd/reswatch/`: the binary's `main`
 - `internal/`
   - `monitor/`: sampling (Linux `/proc`, one system snapshot per tick on Windows, gopsutil on macOS), per-core attribution, grouping into apps
-  - `gpu/`: GPU metrics (NVML and amd-smi, loaded at run time without cgo)
+  - `gpu/`: GPU metrics: NVML and amd-smi (loaded at run time without cgo), the Windows GPU counters, Linux DRM, macOS IOKit
   - `auth/`: login
   - `server/`: API and WebSocket
   - `config/`: settings layering

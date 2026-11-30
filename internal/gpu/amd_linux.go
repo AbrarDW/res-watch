@@ -80,7 +80,7 @@ func (g *AMD) Devices() []map[string]any {
 	out := make([]map[string]any, 0, len(g.handles))
 	const mb = 1024 * 1024
 	for i, h := range g.handles {
-		d := map[string]any{"index": i, "name": "AMD GPU", "util": nil, "mem_util": nil, "mem_used": nil,
+		d := map[string]any{"index": i, "name": "AMD GPU", "vendor": "AMD", "integrated": false, "source": "amdsmi", "util": nil, "mem_util": nil, "mem_used": nil,
 			"mem_total": nil, "temp": nil, "power": nil, "power_limit": nil, "clock": nil, "fan": nil, "enc": nil, "dec": nil}
 		var act [16]uint32 // amdsmi_engine_usage_t: gfx, umc, mm, reserved...
 		if g.c("amdsmi_get_gpu_activity", h, uintptr(unsafe.Pointer(&act[0]))) == amdsmiStatusOK {
