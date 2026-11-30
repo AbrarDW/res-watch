@@ -2,7 +2,8 @@
 
 package monitor
 
-// macOS and other systems: gopsutil, one process at a time (psutil did the same).
+// macOS and other systems: helpers built on gopsutil. The samplers themselves are in
+// sample_darwin.go (one sysctl for the process list) and sample_bsd.go.
 
 import (
 	"errors"
@@ -20,10 +21,6 @@ const pssSupported = false
 func readPSS(int32) (int64, bool) { return 0, false }
 
 type sampler interface{ sample(c *Collector) []raw }
-
-type otherSampler struct{}
-
-func newSampler() sampler { return otherSampler{} }
 
 var otherStatus = map[string]string{
 	process.Running: "running", process.Sleep: "sleeping", process.Stop: "stopped", process.Idle: "idle",
@@ -69,50 +66,28 @@ func readStaticOther(p *process.Process) *staticInfo {
 	return info
 }
 
-func (otherSampler) sample(c *Collector) []raw {
-	pids, err := process.Pids()
-	if err != nil {
-		return nil
+// counters fills CPU time, memory, threads and I/O. On macOS these are proc_pidinfo
+// calls (no subprocess), so they are cheap enough to make for every process.
+func counters(p *process.Process, r *raw) {
+	if t, err := p.Times(); err == nil {
+		v := t.User + t.System
+		r.cpu = &v
+	} else if !gone(err) {
+		r.denied = true
 	}
-	var out []raw
-	for _, pid := range pids {
-		p, err := process.NewProcess(pid)
-		if err != nil {
-			continue
-		}
-		ct, err := p.CreateTime()
-		if err != nil {
-			continue
-		}
-		started := float64(ct) / 1000
-		ppid, err := p.Ppid()
-		if err != nil && gone(err) {
-			continue
-		}
-		st := c.staticFor(pid, started, func() *staticInfo { return readStaticOther(p) })
-		r := raw{pid: pid, ppid: ppid, started: started, static: st, status: statusOf(p), denied: st.denied}
-		if t, err := p.Times(); err == nil {
-			v := t.User + t.System
-			r.cpu = &v
-		} else if !gone(err) {
-			r.denied = true
-		}
-		if m, err := p.MemoryInfo(); err == nil {
-			v := int64(m.RSS)
-			r.rss = &v
-		} else if !gone(err) {
-			r.denied = true
-		}
-		if n, err := p.NumThreads(); err == nil {
-			v := int(n)
-			r.threads = &v
-		}
-		if io, err := p.IOCounters(); err == nil {
-			r.io = &[2]int64{int64(io.ReadBytes), int64(io.WriteBytes)}
-		}
-		out = append(out, r)
+	if m, err := p.MemoryInfo(); err == nil {
+		v := int64(m.RSS)
+		r.rss = &v
+	} else if !gone(err) {
+		r.denied = true
 	}
-	return out
+	if n, err := p.NumThreads(); err == nil {
+		v := int(n)
+		r.threads = &v
+	}
+	if io, err := p.IOCounters(); err == nil {
+		r.io = &[2]int64{int64(io.ReadBytes), int64(io.WriteBytes)}
+	}
 }
 
 func processDetail(pid int32) map[string]any {

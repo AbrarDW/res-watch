@@ -542,10 +542,10 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				added = append(added, sp)
 			}
 		}
-		c.specs = specs
-		c.every = every
 		c.mu.Unlock()
-		if len(added) > 0 { // fill the charts of newly selected items with the history the server kept
+		// Fill the charts of newly selected items with the history the server kept. This goes
+		// out before the new selection is registered, so its first tick always follows its backfill.
+		if len(added) > 0 {
 			ents := make([]map[string]any, 0, len(added))
 			for _, sp := range added {
 				ents = append(ents, col.Backfill(sp))
@@ -554,6 +554,10 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		c.mu.Lock()
+		c.specs = specs
+		c.every = every
+		c.mu.Unlock()
 	}
 }
 
