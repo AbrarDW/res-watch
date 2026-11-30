@@ -149,7 +149,7 @@ sudo ufw enable
 
 ## Development
 
-What's left to do, and in what order, is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+What's left to do, and in what order, is in [`docs/ROADMAP.md`](docs/ROADMAP.md). To pick the work up on another machine, start with [`docs/HANDOFF.md`](docs/HANDOFF.md).
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
