@@ -23,6 +23,7 @@ $setup = (Resolve-Path $Installer).Path
 
 Invoke-Setup $setup @("/TASKS=autostart,addtopath")
 Assert ((& $exe --version) -eq "res-watch $Version") "installed, reports version $Version"
+Assert ((Test-Path "$dir\LICENSE.txt") -and (Test-Path "$dir\THIRD_PARTY_NOTICES.txt")) "licence files installed"
 Assert ((UserPath).Split(";") -contains $dir) "install folder is on PATH"
 $cmd = (Get-ItemProperty $run)."res-watch"
 Assert ($cmd -like "*conhost.exe*--headless*$exe*") "autostart entry: $cmd"

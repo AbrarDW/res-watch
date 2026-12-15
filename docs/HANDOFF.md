@@ -121,6 +121,8 @@ docs/              PLAN.md (original design), ROADMAP.md (status), screenshots/,
 
 Pull requests that touch `packaging/` run the same builds and install tests without publishing; so does **Run workflow** in the Actions tab. The files are attached to the run.
 
+Every package contains `LICENSE` and a `THIRD_PARTY_NOTICES.txt`, which `packaging/notices` writes at build time from the linked Go modules and `static/vendor/LICENSE-*`. When you vendor another web library, add its licence there.
+
 The installers are not signed. Signing needs an Apple Developer account (macOS) and a code-signing certificate (Windows).
 
 ## 5. What's left: checks on real machines (roadmap 1.2)

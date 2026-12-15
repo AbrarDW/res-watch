@@ -194,4 +194,4 @@ cd web && npm install && npm run build     # only after changing styles: rebuild
 
 ## Licence
 
-res-watch is released under the [MIT licence](LICENSE). The vendored chart libraries (ECharts and ECharts-GL) are Apache-2.0: see `static/vendor/LICENSE-*`.
+res-watch is released under the [MIT licence](LICENSE). The software it includes keeps its own licences: ECharts is Apache-2.0, ECharts-GL is BSD-3-Clause and Tailwind CSS is MIT (see `static/vendor/LICENSE-*`). The installers and archives contain a `THIRD_PARTY_NOTICES.txt` that also covers Go and the Go modules.

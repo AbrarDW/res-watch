@@ -10,7 +10,7 @@ import (
 // Version is printed by --version and in the startup line. It is a variable so release
 // builds can set it: -ldflags "-X github.com/AbrarDW/res-watch.Version=1.2.3".
 // Bump it here before tagging: the release workflow rejects a tag that does not match.
-var Version = "0.2.0"
+var Version = "0.2.1"
 
 //go:embed all:static
 var staticFS embed.FS

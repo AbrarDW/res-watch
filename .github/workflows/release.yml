@@ -101,6 +101,7 @@ jobs:
         run: |
           sudo installer -pkg "dist/reswatch_${VERSION}_macos_universal.pkg" -target /
           lipo /usr/local/bin/reswatch -verify_arch arm64 x86_64
+          test -s /usr/local/share/doc/reswatch/LICENSE && test -s /usr/local/share/doc/reswatch/THIRD_PARTY_NOTICES.txt
       - name: Start it and hit it
         run: |
           [ "$(/usr/local/bin/reswatch --version)" = "res-watch $VERSION" ]
@@ -130,6 +131,7 @@ jobs:
         if: matrix.kind == 'deb'
         run: |
           sudo apt-get install -y "./dist/reswatch_${VERSION}_linux_${{ matrix.arch }}.deb"
+          dpkg -L reswatch | grep -x /usr/share/doc/reswatch/THIRD_PARTY_NOTICES.txt
           systemd-analyze verify --user /usr/lib/systemd/user/reswatch.service
       - name: Start it and hit it
         if: matrix.kind == 'deb'
@@ -145,6 +147,7 @@ jobs:
             dnf install -y -q --nogpgcheck "/dist/reswatch_${VERSION}_linux_amd64.rpm"
             [ "$(reswatch --version)" = "res-watch $VERSION" ]
             test -f /usr/lib/systemd/user/reswatch.service
+            rpm -ql reswatch | grep -x /usr/share/doc/reswatch/THIRD_PARTY_NOTICES.txt
             reswatch --port 8123 & sleep 3; reswatch healthcheck --port 8123'
 
   install-windows:
