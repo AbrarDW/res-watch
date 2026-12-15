@@ -24,7 +24,7 @@ const S = {
   tab: LS.get('tab', 'overview'), cpuView: LS.get('cpuView', 'bars'), gpuView: LS.get('gpuView', '2d'),
   children: LS.get('children', true), normalize: LS.get('normalize', false), pss: LS.get('pss', false), every: LS.get('every', 1),
   paused: false, autoRotate: false, theme: LS.get('theme', 'auto'),
-  sys: null, times: [], gpuHist: [], details: {}, ws: null, connected: false,
+  sys: null, times: [], gpuHist: [], gpuNV: [], details: {}, ws: null, connected: false,
 };
 function mergeFilters(f) {
   const base = JSON.parse(JSON.stringify(DEFAULT_FILTERS));
@@ -346,8 +346,11 @@ function onTick(msg) {
   if (S.paused) return;
   pushN(S.times, msg.ts);
   (msg.system.gpus || []).forEach((g, i) => {
-    const h = S.gpuHist[i] || (S.gpuHist[i] = {SM: [], MEM: [], ENC: [], DEC: []});
-    pushN(h.SM, g.util); pushN(h.MEM, g.mem_util); pushN(h.ENC, g.enc); pushN(h.DEC, g.dec);
+    const nv = isNV(g);
+    let h = S.gpuHist[i];
+    if (!h || S.gpuNV[i] !== nv) { h = S.gpuHist[i] = nv ? {SM: [], MEM: [], ENC: [], DEC: []} : {'3D': [], ENC: [], DEC: []}; S.gpuNV[i] = nv; }
+    if (nv) { pushN(h.SM, g.util); pushN(h.MEM, g.mem_util); } else pushN(h['3D'], g.util);
+    pushN(h.ENC, g.enc); pushN(h.DEC, g.dec);
   });
   const byId = new Map(msg.entities.map(e => [e.id, e]));
   let relabel = false;  // chip/legend text changed (first data, app size, exit) -> rebuild the view
@@ -372,13 +375,17 @@ function meter(label, value, pct, extra = '') {
   return `<div class="meter ${extra}"><div class="gauge ${gaugeCls(pct)}" style="--v:${pct || 0}"></div>
     <div><div class="meter-label">${esc(label)}</div><div class="meter-value num">${value}</div></div></div>`;
 }
+const isNV = g => g.source === 'nvml' || g.source == null;
+const gpuBadges = g => `<span>${g.asleep ? '<span class="badge">asleep</span> ' : ''}${g.integrated == null ? '' : `<span class="badge">${g.integrated ? 'integrated' : 'discrete'}</span>`}</span>`;
+const gpuEngines = g => isNV(g) ? 'SM · memory controller · encoder · decoder' : '3D / compute · video encode · video decode';
+
 function renderTopbar() {
   const s = S.sys;
   if (!s) return;
   let h = meter('CPU', fmtPct(s.cpu, 0), s.cpu) + meter('RAM', `${fmtBytes(s.ram_used)} / ${fmtBytes(s.ram_total, 0)}`, s.ram_pct, 'optional');
   (s.gpus || []).forEach(g => {
     const mem = g.mem_total ? ` · ${fmtBytes(g.mem_used)}/${fmtBytes(g.mem_total, 0)}` : '';
-    h += meter(`GPU${g.index} · ${g.name}`, `${fmtPct(g.util, 0)}${mem}`, g.util);
+    h += meter(`GPU${g.index} · ${g.name}`, g.asleep ? 'asleep' : `${fmtPct(g.util, 0)}${mem}`, g.asleep ? 0 : g.util);
   });
   $('#meters').innerHTML = h;
   $('#corestrip').innerHTML = s.per_core.map((v, i) => `<i title="C${i} ${v}%" style="height:${Math.max(6, v)}%"></i>`).join('');
@@ -495,15 +502,15 @@ function renderMain() {
     if (!gpuOk) {
       h += `<div class="card"><div class="card-h"><h3>GPU metrics unavailable</h3></div>
         <p class="muted m-0 mb-2">${esc(S.meta && S.meta.gpu ? S.meta.gpu.reason : 'No GPU detected.')}</p>
-        <p class="faint m-0">NVIDIA: install the NVIDIA driver (res-watch loads its NVML library at start-up). AMD: install ROCm with <span class="mono">amd-smi</span> (Linux). In Docker, run with the NVIDIA Container Toolkit (<span class="mono">--gpus all</span>).</p></div>`;
+        <p class="faint m-0">Integrated and discrete GPUs are read from the operating system on Windows, Linux (DRM) and macOS. NVIDIA cards also use the driver's NVML library, and AMD cards on Linux use <span class="mono">amd-smi</span> when it is installed. In Docker, run with the NVIDIA Container Toolkit (<span class="mono">--gpus all</span>).</p></div>`;
     } else {
       const devs = (S.sys && S.sys.gpus) || [];
       h += `<div class="toolbar">${isSmall() ? '' : `<div class="seg"><button class="${gpuView() === '2d' ? 'on' : ''}" data-gpuview="2d">2D</button><button class="${gpuView() === '3d' ? 'on' : ''}" data-gpuview="3d">3D</button></div>`}
         <span class="faint">${esc(S.meta.gpu.backend)}${S.meta.gpu.driver ? ' · driver ' + esc(S.meta.gpu.driver) : ''}</span><span class="flex-1"></span>${selLegend()}</div>
         ${devs.map((g, i) => `<div class="grid g-gpu">
-          <div class="card gpu-dev"><div class="card-h"><h3>GPU${g.index} · ${esc(g.name)}</h3></div>
+          <div class="card gpu-dev"><div class="card-h"><h3>GPU${g.index} · ${esc(g.name)}</h3>${gpuBadges(g)}</div>
             <div class="chart h-[150px]" id="c-gauge${i}"></div><div id="gpurows${i}"></div></div>
-          <div class="card"><div class="card-h"><h3>${gpuView() === '3d' ? '3D · engine × time × utilisation' : 'Engine utilisation'}</h3><span class="sub">SM · memory controller · encoder · decoder</span></div>
+          <div class="card"><div class="card-h"><h3>${gpuView() === '3d' ? '3D · engine × time × utilisation' : 'Engine utilisation'}</h3><span class="sub">${gpuEngines(g)}</span></div>
             <div class="chart h-[290px]" id="c-eng${i}"></div></div></div>`).join('')}
         <div class="grid g2">
           <div class="card"><div class="card-h"><h3>GPU memory by selection</h3><span class="sub">stacked</span></div><div class="chart" id="c-gmem"></div></div>
@@ -601,7 +608,7 @@ function updateGpuTab() {
   devs.forEach((g, i) => {
     setChart('c-gauge' + i, R.gauge(C, g.util, 'utilisation'));
     const rows = $('#gpurows' + i);
-    if (rows) rows.innerHTML = `<div class="rows"><span class="muted">Memory</span><span class="num">${fmtBytes(g.mem_used)} / ${fmtBytes(g.mem_total)}</span></div>
+    if (rows) rows.innerHTML = `<div class="rows"><span class="muted">${g.integrated ? 'Shared memory' : 'Memory'}</span><span class="num">${fmtBytes(g.mem_used)}${g.mem_total ? ' / ' + fmtBytes(g.mem_total) : ''}</span></div>
       <div class="meterbar"><i style="width:${g.mem_total ? g.mem_used / g.mem_total * 100 : 0}%"></i></div>
       <div class="rows"><span class="muted">Temperature</span><span class="num">${g.temp != null ? g.temp + ' °C' : '–'}</span>
       <span class="muted">Power</span><span class="num">${g.power != null ? Math.round(g.power) + (g.power_limit ? ' / ' + Math.round(g.power_limit) : '') + ' W' : '–'}</span>
@@ -633,7 +640,7 @@ function appHead(e) {
     <div class="stats stats6">
       <div class="stat"><div class="k">CPU</div><div class="v num">${fmtPct(cpuVal(d.cpu))}</div><div class="d">${fmtPct(d.cpu == null ? null : d.cpu / cores())} of all cores</div></div>
       <div class="stat"><div class="k">Memory</div><div class="v num">${fmtBytes(d.rss)}</div><div class="d">${fmtPct(d.mem)} of RAM (sum of RSS)${d.pss != null ? ` · PSS ${fmtBytes(d.pss)}` : ''}</div></div>
-      <div class="stat"><div class="k">GPU</div><div class="v num">${fmtPct(d.gpu, 0)}</div><div class="d">${d.gmem ? fmtBytes(d.gmem) + ' VRAM' : '–'}</div></div>
+      <div class="stat"><div class="k">GPU</div><div class="v num">${fmtPct(d.gpu, 0)}</div><div class="d">${d.gmem ? fmtBytes(d.gmem) + ' GPU memory' : '–'}</div></div>
       <div class="stat"><div class="k">Processes</div><div class="v num">${d.count ?? 0}</div><div class="d">${esc((d.users || []).join(', '))}</div></div>
       <div class="stat"><div class="k">Threads</div><div class="v num">${d.threads ?? '–'}</div><div class="d">across members</div></div>
       <div class="stat"><div class="k">Disk I/O</div><div class="v num">${fmtRate((d.ior || 0) + (d.iow || 0))}</div><div class="d">read ${fmtRate(d.ior)} · write ${fmtRate(d.iow)}</div></div>

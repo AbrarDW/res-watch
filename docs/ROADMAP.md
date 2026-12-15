@@ -1,7 +1,7 @@
 # res-watch roadmap: pending work
 
 > **Progress (on PR #2):**
-> - Done: 1.1 CI · 2.1 Group by · 2.2 no 3D on small phones · 2.3 Windows product names · 3.1 history backfill · 3.2 keep the 3D camera · 3.3 fairer totals (PSS option; the overlap note stays) · 3.4 design images and real screenshots · 3.5 Go backend + Tailwind CSS v4 styles
+> - Done: 1.1 CI · 2.1 Group by · 2.2 no 3D on small phones · 2.3 Windows product names · 3.1 history backfill · 3.2 keep the 3D camera · 3.3 fairer totals (PSS option; the overlap note stays) · 3.4 design images and real screenshots · 3.5 Go backend + Tailwind CSS v4 styles · 3.6 integrated GPUs
 > - Left: 1.2 manual hardware checks on the owner's machines
 
 Status as of PR #1 (merged into `master`): the app, the setup wizard and the login are built and covered by 64 tests, but several things have only been tested on Linux in a cloud container without a GPU or a Docker registry. This file lists what is left, in the order we plan to do it. Each item says why it matters, how to do it, which files it touches and when it counts as done.
@@ -151,6 +151,21 @@ These turn "written but never run" into "known to work". CI (1.1) covers most of
 - The Docker image is a multi-stage build onto distroless (~48 MB).
 
 **Checked:** `go test` on Windows and Linux (WSL); the browser smoke test against the Go server with and without login; the generated configs for all 224 VPS answer sets are identical to the Python wizard's (apart from the binary path); the Docker image builds, passes its healthcheck, runs read-only with all capabilities dropped, sees the GPU with `--gpus all`, and the Compose + login flow works. macOS is covered by CI only.
+
+---
+
+### 3.6 Integrated GPUs (done, branch `feat/igpu`)
+
+**Why:** only NVIDIA (NVML) and AMD (amd-smi) cards were shown, so a laptop's Intel iGPU, AMD APUs and every Mac GPU were missing.
+
+**How:** `gpu.Multi` merges several sources and renumbers the devices.
+- Windows: DXGI lists the adapters and the GPU counters give per-engine busy %, adapter memory and per-process use for every vendor; NVIDIA cards keep NVML for temperature, power, clock and fan, with gaps filled from the counters.
+- Linux: DRM sysfs (amdgpu busy %, VRAM/GTT, temperature, power, clock; Intel clock) and `/proc/<pid>/fdinfo` (per-process engine time and memory for any DRM driver).
+- macOS: IOKit accelerator statistics via `ioreg`, names from `system_profiler`.
+- Devices carry `integrated`, `vendor`, `source` and `asleep`; the UI shows integrated/discrete/asleep badges and 3D / video lanes for non-NVIDIA GPUs.
+- NVML is now polled on its own goroutine: on the test laptop a GPU sample went from ~400 ms to ~1 ms per tick.
+
+**Checked:** on Windows with an Intel UHD + RTX 4070 laptop (both listed, per-process GPU % shown); Linux sources against a fake sysfs/proc tree in WSL; macOS parsing against sample `ioreg` output (real Macs only in CI). Real Linux iGPU and macOS hardware checks are in HANDOFF 5.1b.
 
 ---
 

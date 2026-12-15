@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 	"unsafe"
 )
 
@@ -25,6 +26,49 @@ type NVML struct {
 	fns     map[string]uintptr
 	procFns [2]procFn // compute, graphics
 	utilFn  uintptr
+	// NoPerProcess leaves per-process figures to another source (Windows counters).
+	NoPerProcess bool
+	enc          map[uintptr]*slowValue
+
+	startOnce sync.Once
+	cacheMu   sync.Mutex
+	devs      []map[string]any
+	procs     map[int32]ProcGPU
+}
+
+// slowValue caches a reading whose call is slow: nvmlDeviceGetEncoderUtilization takes
+// ~300 ms on some laptops (Windows, Optimus), which would stall every tick. Once a call
+// is seen to be slow it is repeated only every slowEvery.
+type slowValue struct {
+	ok   bool
+	val  uint32
+	at   time.Time
+	slow bool
+}
+
+const (
+	slowCall  = 50 * time.Millisecond
+	slowEvery = 10 * time.Second
+)
+
+func (g *NVML) encoder(h uintptr) (uint32, bool) {
+	if g.enc == nil {
+		g.enc = map[uintptr]*slowValue{}
+	}
+	sv := g.enc[h]
+	if sv == nil {
+		sv = &slowValue{}
+		g.enc[h] = sv
+	}
+	if sv.slow && time.Since(sv.at) < slowEvery {
+		return sv.val, sv.ok
+	}
+	var u, period uint32
+	start := time.Now()
+	sv.ok = g.c("nvmlDeviceGetEncoderUtilization", h, uintptr(unsafe.Pointer(&u)), uintptr(unsafe.Pointer(&period))) == nvmlSuccess
+	sv.val, sv.at = u, time.Now()
+	sv.slow = sv.slow || time.Since(start) > slowCall // once slow, stays rate-limited
+	return sv.val, sv.ok
 }
 
 type procFn struct {
@@ -80,6 +124,9 @@ func newNVML() (*NVML, error) {
 }
 
 // c calls an NVML function by name; a missing function returns a non-success code.
+// traceCall, when set (tests), receives the duration of every NVML call.
+var traceCall func(name string, d time.Duration)
+
 func (g *NVML) c(name string, args ...uintptr) uintptr {
 	fn, ok := g.fns[name]
 	if !ok {
@@ -88,6 +135,10 @@ func (g *NVML) c(name string, args ...uintptr) uintptr {
 	}
 	if fn == 0 {
 		return 999
+	}
+	if traceCall != nil {
+		start := time.Now()
+		defer func() { traceCall(name, time.Since(start)) }()
 	}
 	return g.lib.call(fn, args...)
 }
@@ -113,9 +164,8 @@ func numOrNil[T uint32 | uint64](v *T) any {
 	return *v
 }
 
-func (g *NVML) Devices() []map[string]any {
-	g.mu.Lock()
-	defer g.mu.Unlock()
+// readDevices queries the driver (slow at times; only the poller calls it).
+func (g *NVML) readDevices() []map[string]any {
 	out := make([]map[string]any, 0, len(g.handles))
 	for i, h := range g.handles {
 		name := "GPU"
@@ -127,11 +177,12 @@ func (g *NVML) Devices() []map[string]any {
 		utilOK := g.c("nvmlDeviceGetUtilizationRates", h, uintptr(unsafe.Pointer(&util))) == nvmlSuccess
 		var mem struct{ Total, Free, Used uint64 }
 		memOK := g.c("nvmlDeviceGetMemoryInfo", h, uintptr(unsafe.Pointer(&mem))) == nvmlSuccess
-		var encU, encP, decU, decP uint32
-		encOK := g.c("nvmlDeviceGetEncoderUtilization", h, uintptr(unsafe.Pointer(&encU)), uintptr(unsafe.Pointer(&encP))) == nvmlSuccess
+		var decU, decP uint32
+		encU, encOK := g.encoder(h)
 		decOK := g.c("nvmlDeviceGetDecoderUtilization", h, uintptr(unsafe.Pointer(&decU)), uintptr(unsafe.Pointer(&decP))) == nvmlSuccess
 		d := map[string]any{
 			"index": i, "name": name, "util": nil, "mem_util": nil, "mem_used": nil, "mem_total": nil,
+			"vendor": "NVIDIA", "integrated": false, "source": "nvml",
 			"temp":  numOrNil(g.u32("nvmlDeviceGetTemperature", h, 0)),
 			"power": nil, "power_limit": nil,
 			"clock": numOrNil(g.u32("nvmlDeviceGetClockInfo", h, 0)),
@@ -204,10 +255,12 @@ type utilSample struct {
 	DecUtil   uint32
 }
 
-func (g *NVML) PerProcess() map[int32]ProcGPU {
-	g.mu.Lock()
-	defer g.mu.Unlock()
+// readPerProcess queries the driver (only the poller calls it).
+func (g *NVML) readPerProcess() map[int32]ProcGPU {
 	out := map[int32]ProcGPU{}
+	if g.NoPerProcess {
+		return out
+	}
 	for i, h := range g.handles {
 		for _, f := range g.procFns {
 			for _, p := range g.runningProcs(f, h) {
@@ -245,6 +298,68 @@ func (g *NVML) PerProcess() map[int32]ProcGPU {
 			d.Util = &v
 			out[int32(s.PID)] = d
 		}
+	}
+	return out
+}
+
+// The NVIDIA driver sometimes takes hundreds of milliseconds per call (seen on laptops
+// whose GPU changes power state). So NVML is read on its own goroutine about once a
+// second, and Devices / PerProcess return the latest reading without waiting.
+
+const nvmlPoll = time.Second
+
+func (g *NVML) poll() {
+	g.mu.Lock()
+	devs := g.readDevices()
+	var procs map[int32]ProcGPU
+	if !g.NoPerProcess {
+		procs = g.readPerProcess()
+	}
+	g.mu.Unlock()
+	g.cacheMu.Lock()
+	g.devs, g.procs = devs, procs
+	g.cacheMu.Unlock()
+}
+
+func (g *NVML) start() {
+	g.startOnce.Do(func() {
+		g.poll() // the first reading is synchronous, so there is data right away
+		go func() {
+			for {
+				time.Sleep(nvmlPoll)
+				g.poll()
+			}
+		}()
+	})
+}
+
+// Devices returns the latest reading (copies: callers renumber them).
+func (g *NVML) Devices() []map[string]any {
+	g.start()
+	g.cacheMu.Lock()
+	defer g.cacheMu.Unlock()
+	out := make([]map[string]any, len(g.devs))
+	for i, d := range g.devs {
+		c := make(map[string]any, len(d))
+		for k, v := range d {
+			c[k] = v
+		}
+		out[i] = c
+	}
+	return out
+}
+
+// PerProcess returns the latest reading.
+func (g *NVML) PerProcess() map[int32]ProcGPU {
+	if g.NoPerProcess {
+		return map[int32]ProcGPU{}
+	}
+	g.start()
+	g.cacheMu.Lock()
+	defer g.cacheMu.Unlock()
+	out := make(map[int32]ProcGPU, len(g.procs))
+	for k, v := range g.procs {
+		out[k] = v
 	}
 	return out
 }

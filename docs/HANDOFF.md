@@ -81,7 +81,9 @@ internal/
                    sample_linux.go (/proc), sample_windows.go (one NtQuerySystemInformation per tick),
                    sample_other.go (gopsutil, macOS); percore.go (Linux, credited to last core);
                    apps.go: grouping into apps: macOS bundle > Linux cgroup scope > process tree; Windows names
-  gpu/             NVML (NVIDIA) > amd-smi (AMD, untested) > "unavailable"; libraries loaded at run time
+  gpu/             every GPU, merged by Multi: NVML (NVIDIA, polled on its own goroutine), amd-smi
+                   (AMD, untested), Windows counters + DXGI (windows.go), Linux DRM sysfs + fdinfo
+                   (drm_linux.go), macOS ioreg (darwin.go); vendor libraries loaded at run time
   server/          REST /api/*, WebSocket /ws (hello / subscribe / tick / backfill), static files
   setup/           the setup questions -> only the matching files, from templates/
 templates/         deploy files the wizard renders (systemd, LaunchAgent, Dockerfile, compose, proxies)
@@ -133,6 +135,13 @@ These can't be done in a cloud container. Each says what to run, what to expect,
    - The GPU tab shows a gauge and the SM / MEM / ENC / DEC lanes moving.
    - Selecting the workload's process or app shows GPU % and VRAM in its charts and in the GPU-memory chart.
 4. **If not, send:** the output of `nvidia-smi`, `curl -s localhost:8000/api/meta`, and a screenshot of the GPU tab.
+
+### 5.1b Integrated GPUs
+1. Windows: already checked on the Intel UHD Graphics of the RTX 4070 laptop (busy %, video decode, shared memory, per-process use).
+2. Linux with an Intel iGPU or an AMD APU (not WSL, which has no DRM devices): run `bin/reswatch`, play a video or run `glxgears`.
+3. macOS (Apple silicon or Intel): run `bin/reswatch` and open the GPU tab.
+4. **Expect:** an "integrated" card with a moving 3D lane; on Linux the processes drawing appear with a GPU %.
+5. **If not, send:** `curl -s localhost:8000/api/system`, and on Linux `ls -l /sys/class/drm/` plus one `/proc/<pid>/fdinfo/<fd>` of a process that has `/dev/dri/renderD128` open; on macOS `ioreg -r -d 1 -w 0 -c IOAccelerator`.
 
 ### 5.2 AMD GPU (never run; written from documentation)
 1. ROCm 6+ with `libamd_smi.so` (the amd-smi library).
@@ -187,3 +196,5 @@ When a check passes, tick it off in `docs/ROADMAP.md` in the PR that fixes whate
 - **Tailwind's preflight differs from the browser defaults the design was drawn with:** it zeroes margins on checkboxes, range sliders and `<dl>`, recolours placeholders, and gives `::after` `border-box` sizing. `web/tailwind.css` restores exactly those (checked by pixel-diffing every mockup state). `.ring` was renamed `.gauge` because Tailwind has a `ring` utility.
 - **Checkouts with `core.autocrlf` embed CRLF templates.** The wizard normalises line endings, and `.gitattributes` keeps scripts and templates LF.
 - **Test children must not outlive the tests.** The old busy-loop children could be orphaned on Windows (they ran for hours); the Go test helpers exit on their own after 60 s.
+- **NVML can take hundreds of milliseconds per call** on laptops whose NVIDIA GPU changes power state (seen: `GetEncoderUtilization` ~300 ms, `GetUtilizationRates` / `GetClockInfo` up to ~400 ms). It is polled on its own goroutine so ticks never wait, the encoder reading is rate-limited once slow, and on Windows missing NVIDIA figures are filled from the GPU counters.
+- **DXGI can list an integrated GPU twice** (a display-only LUID). Adapters are de-duplicated by name, keeping the one that has engine counters; software renderers and virtual display adapters are dropped.

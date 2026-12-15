@@ -1,9 +1,8 @@
-//go:build !linux && !windows
+//go:build !linux && !windows && !darwin
 
 package gpu
 
-import "errors"
-
-func newNVML() (Backend, error) { return nil, errors.New("NVML is not available on this OS") }
-
-func newAMD() (Backend, error) { return nil, errors.New("AMD SMI is only available on Linux") }
+// No GPU source on other systems (FreeBSD, ...).
+func platformBackends() ([]Backend, []string) {
+	return nil, []string{"no GPU support on this operating system"}
+}
