@@ -1,0 +1,185 @@
+# Builds installers for Windows, macOS and Linux, installs each one on a clean runner, and
+# publishes them as a GitHub release.
+#
+#   Release:   bump Version in assets.go, merge, then  git tag v1.2.3 && git push origin v1.2.3
+#              (v1.2.3-rc.1 becomes a pre-release)
+#   Dry run:   pull requests that touch packaging, or "Run workflow" in the Actions tab:
+#              same builds and install tests, files kept as workflow artifacts, nothing published
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["packaging/**", ".github/workflows/release.yml", "assets.go"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version:
+    name: version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN: ${{ github.run_number }}
+        run: |
+          source=$(sed -n 's/^var Version = "\(.*\)"$/\1/p' assets.go)
+          [ -n "$source" ] || { echo "::error::no Version in assets.go"; exit 1; }
+          if [ "$REF_TYPE" = tag ]; then
+            version=${REF_NAME#v}
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::tag $REF_NAME is not vX.Y.Z or vX.Y.Z-suffix"; exit 1; }
+            [ "${version%%-*}" = "$source" ] || { echo "::error::tag $REF_NAME does not match Version \"$source\" in assets.go"; exit 1; }
+          else
+            version="$source-dev.$RUN"
+          fi
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+
+  ci:   # a release needs the full CI to pass on the tagged commit
+    name: CI
+    if: github.ref_type == 'tag'
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: build (${{ matrix.name }})
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux,   os: ubuntu-latest }
+          - { name: macos,   os: macos-latest }
+          - { name: windows, os: windows-latest }
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - if: matrix.name != 'windows'
+        run: packaging/build-${{ matrix.name }}.sh "$VERSION"
+      - if: matrix.name == 'windows'
+        shell: pwsh
+        run: packaging\build-windows.ps1 $env:VERSION
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  install-unix:
+    name: install test (${{ matrix.name }})
+    needs: [version, build]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: deb amd64,       os: ubuntu-latest,    dist: linux, kind: deb, arch: amd64 }
+          - { name: deb arm64,       os: ubuntu-24.04-arm, dist: linux, kind: deb, arch: arm64 }
+          - { name: rpm amd64,       os: ubuntu-latest,    dist: linux, kind: rpm, arch: amd64 }
+          - { name: pkg macOS arm64, os: macos-latest,     dist: macos, kind: pkg, arch: universal }
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist-${{ matrix.dist }}
+          path: dist
+      - name: Install the package
+        if: matrix.kind != 'rpm'
+        run: |
+          case "${{ matrix.kind }}" in
+            deb) sudo apt-get install -y "./dist/reswatch_${VERSION}_linux_${{ matrix.arch }}.deb"
+                 systemd-analyze verify --user /usr/lib/systemd/user/reswatch.service ;;
+            pkg) sudo installer -pkg "dist/reswatch_${VERSION}_macos_universal.pkg" -target /
+                 lipo /usr/local/bin/reswatch -verify_arch arm64 x86_64 ;;
+          esac
+      - name: Start it and hit it
+        if: matrix.kind != 'rpm'
+        run: |
+          [ "$(reswatch --version)" = "res-watch $VERSION" ]
+          reswatch --port 8123 &
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:8123/healthz && break; sleep 0.5; done
+          curl -fsS http://127.0.0.1:8123/api/processes | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d) > 3, d; print(len(d), 'processes')"
+      - name: Install and start it in Fedora
+        if: matrix.kind == 'rpm'
+        run: |
+          docker run --rm -e VERSION -v "$PWD/dist:/dist:ro" fedora:latest bash -ec '
+            dnf install -y -q --nogpgcheck "/dist/reswatch_${VERSION}_linux_amd64.rpm"
+            [ "$(reswatch --version)" = "res-watch $VERSION" ]
+            test -f /usr/lib/systemd/user/reswatch.service
+            reswatch --port 8123 & sleep 3; reswatch healthcheck --port 8123'
+
+  install-windows:
+    name: install test (windows ${{ matrix.arch }})
+    needs: [version, build]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64,   os: windows-latest }
+          - { arch: arm64, os: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist-windows
+          path: dist
+      - name: Install, run, upgrade while running, uninstall
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: packaging\windows\test-installer.ps1 -Installer "dist\reswatch_${env:VERSION}_windows_${{ matrix.arch }}_setup.exe" -Version $env:VERSION
+
+  publish:
+    name: publish release
+    if: github.ref_type == 'tag'
+    needs: [version, ci, build, install-unix, install-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Checksums
+        run: cd dist && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create the release
+        run: |
+          flags=()
+          case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
+          cat > notes.md <<NOTES
+          | System | Download |
+          |---|---|
+          | Windows | \`reswatch_${VERSION}_windows_x64_setup.exe\` (ARM: \`..._arm64_setup.exe\`) |
+          | macOS (Apple silicon and Intel) | \`reswatch_${VERSION}_macos_universal.pkg\` |
+          | Debian, Ubuntu | \`reswatch_${VERSION}_linux_amd64.deb\` (ARM: \`..._arm64.deb\`) |
+          | Fedora, RHEL, openSUSE | \`reswatch_${VERSION}_linux_amd64.rpm\` (ARM: \`..._arm64.rpm\`) |
+
+          The \`.zip\` and \`.tar.gz\` files hold just the program, with no installer. After installing, open http://localhost:8000.
+          The installers are not code-signed, so Windows and macOS warn before opening them: see "Install" in the README.
+          NOTES
+          gh release create "$TAG" dist/* --verify-tag --title "res-watch $VERSION" --notes-file notes.md --generate-notes "${flags[@]}"

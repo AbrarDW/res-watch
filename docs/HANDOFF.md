@@ -91,6 +91,7 @@ static/
   login.html, style.css (built), vendor/ (ECharts 5.6.0, ECharts-GL 2.0.9, vendored for offline use)
 web/               tailwind.css (the source of style.css) and the Tailwind CSS v4 build
 tests/e2e/         smoke.cjs (Playwright)
+packaging/         installers: Inno Setup (Windows), pkgbuild (macOS), nfpm (.deb/.rpm)
 scripts/ci/        docker-smoke.sh, check-proxy-configs.sh
 design/            mockup.html (sample data), render.js, ref-*.png
 docs/              PLAN.md (original design), ROADMAP.md (status), screenshots/, this file
@@ -108,6 +109,17 @@ docs/              PLAN.md (original design), ROADMAP.md (status), screenshots/,
 - **CI must be green** before merging. Never skip or disable a test to get green; fix the cause, or make a timing-dependent test robust.
 - **You merge.** I don't merge unless you ask.
 - **Commits** explain why, not just what. The README and `docs/ROADMAP.md` are updated in the same PR as the feature.
+
+### Releasing
+
+1. Set `Version` in `assets.go` and merge it into `master`.
+2. `git switch master && git pull && git tag v1.2.3 && git push origin v1.2.3` (`v1.2.3-rc.1` makes a pre-release).
+
+`.github/workflows/release.yml` then runs the full CI, builds the installers (`packaging/build-*`), installs and starts each one on a clean runner, and publishes the GitHub release with checksums. If any step fails, nothing is published. A tag that doesn't match `assets.go` is rejected.
+
+Pull requests that touch `packaging/` run the same builds and install tests without publishing; so does **Run workflow** in the Actions tab. The files are attached to the run.
+
+The installers are not signed. Signing needs an Apple Developer account (macOS) and a code-signing certificate (Windows).
 
 ## 5. What's left: checks on real machines (roadmap 1.2)
 
