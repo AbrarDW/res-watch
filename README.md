@@ -192,4 +192,6 @@ cd web && npm install && npm run build     # only after changing styles: rebuild
 - `design/`: the static mockup with sample data (16 cores, a GPU) and its reference images; rebuild them with `node design/render.js`
 - `docs/screenshots/`: real screenshots used in this README
 
-Licences for the vendored chart libraries are in `static/vendor/LICENSE-*` (Apache-2.0).
+## Licence
+
+res-watch is released under the [MIT licence](LICENSE). The vendored chart libraries (ECharts and ECharts-GL) are Apache-2.0: see `static/vendor/LICENSE-*`.
