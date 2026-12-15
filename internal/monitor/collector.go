@@ -343,6 +343,7 @@ func (c *Collector) tick(specs []Spec) *Snapshot {
 		curPrev[r.pid] = prevVals{r.started, t, r.cpu, r.io}
 		procs[r.pid] = p
 	}
+	dropReusedParents(procs)
 	c.prev = curPrev
 	for k := range c.static {
 		if !live[k] {
@@ -509,6 +510,18 @@ func pyPlatform() string {
 		return "linux"
 	}
 	return runtime.GOOS
+}
+
+// dropReusedParents sets PPID to -1 where the process that has that PID started after the child.
+//
+// Windows never updates the parent PID of an orphan and soon gives the PID to another process,
+// which would then "adopt" the orphan and everything below it.
+func dropReusedParents(procs map[int32]*Proc) {
+	for _, p := range procs {
+		if parent := procs[p.PPID]; parent != nil && parent.Started > p.Started {
+			p.PPID = -1
+		}
+	}
 }
 
 // Descendants lists every process below pid in the snapshot.
