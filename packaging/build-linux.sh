@@ -15,7 +15,8 @@ for arch in amd64 arm64; do
     -ldflags "-s -w -X github.com/AbrarDW/res-watch.Version=$VERSION" -o "$dir/reswatch" ./cmd/reswatch
   tar -C "$dir" --owner=0 --group=0 --mode=0755 -czf "dist/reswatch_${VERSION}_linux_${arch}.tar.gz" reswatch
   for fmt in deb rpm; do
-    VERSION="$VERSION" ARCH="$arch" BINARY="$dir/reswatch" go run "$NFPM" package \
+    # nfpm may need a newer Go than go.mod; setup-go sets GOTOOLCHAIN=local, which would refuse it
+    GOTOOLCHAIN=auto VERSION="$VERSION" ARCH="$arch" BINARY="$dir/reswatch" go run "$NFPM" package \
       --config packaging/linux/nfpm.yaml --packager "$fmt" --target "dist/reswatch_${VERSION}_linux_${arch}.$fmt"
   done
 done
