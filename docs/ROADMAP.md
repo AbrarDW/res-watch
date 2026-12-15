@@ -132,6 +132,14 @@ These turn "written but never run" into "known to work". CI (1.1) covers most of
 
 ---
 
+### 3.7 Release installers (branch `ci/release-installers`)
+
+**Why:** installing needed a checkout and Go.
+
+**How:** pushing a `v*` tag builds a per-user Windows installer (x64, ARM64), a universal macOS `.pkg`, `.deb` and `.rpm` (amd64, arm64) and portable archives, install-tests them on clean runners and publishes a GitHub release. See "Releasing" in [HANDOFF](HANDOFF.md#releasing).
+
+**Done when:** the first tagged release is published. **Left:** code signing for Windows and macOS.
+
 ### 3.5 Go backend and Tailwind CSS v4 styles (done, branch `go-rewrite`)
 
 **Why:** one self-contained binary instead of a Python install with a venv; lower memory; and on Windows the Python sampler spent ~3.9 s per tick with ~400 processes (psutil scanned the whole system once per process).

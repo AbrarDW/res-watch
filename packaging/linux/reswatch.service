@@ -1,0 +1,13 @@
+# Installed by the res-watch package, for each user to enable:
+#   systemctl --user enable --now reswatch       then open http://localhost:8000
+# Settings come from ~/.config/reswatch/config.toml (written by `reswatch setup`).
+[Unit]
+Description=res-watch resource monitor
+
+[Service]
+ExecStart=/usr/bin/reswatch
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

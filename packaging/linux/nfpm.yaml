@@ -1,0 +1,22 @@
+# .deb and .rpm definition, used by packaging/build-linux.sh (https://nfpm.goreleaser.com)
+name: reswatch
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: utils
+priority: optional
+maintainer: AbrarDW <AbrarDW@users.noreply.github.com>
+homepage: https://github.com/AbrarDW/res-watch
+description: |
+  Per-process and per-app resource monitor with a web UI.
+  Shows CPU, GPU, memory and disk use per process and per app at http://localhost:8000.
+contents:
+  - src: ${BINARY}
+    dst: /usr/bin/reswatch
+    expand: true
+    file_info:
+      mode: 0755
+  - src: packaging/linux/reswatch.service
+    dst: /usr/lib/systemd/user/reswatch.service
+    file_info:
+      mode: 0644
