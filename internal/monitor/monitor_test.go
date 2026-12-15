@@ -288,6 +288,36 @@ func TestHistoryIsBounded(t *testing.T) {
 	}
 }
 
+// fakeSampler reports a fixed process list.
+type fakeSampler []raw
+
+func (f fakeSampler) sample(*Collector) []raw { return f }
+
+func TestReusedParentPIDAdoptsNothing(t *testing.T) {
+	proc := func(pid, ppid int32, started float64) raw {
+		return raw{pid: pid, ppid: ppid, started: started, static: &staticInfo{name: "tool.exe"}}
+	}
+	c := make_()
+	c.sampler = fakeSampler{
+		proc(100, 50, 10),  // orphan whose parent's PID is free
+		proc(101, 900, 11), // orphan whose parent's PID was reused
+		proc(102, 101, 12),
+		proc(900, 50, 20), // started after 101, so it can't be its parent
+		proc(901, 900, 20),
+		proc(902, 900, 21),
+	}
+	snap := c.Tick(nil)
+	if got := Descendants(snap, 900); len(got) != 2 || !containsPID(got, 901) || !containsPID(got, 902) {
+		t.Fatalf("descendants of 900: %v", got)
+	}
+	if got := Descendants(snap, 101); len(got) != 1 || got[0] != 102 {
+		t.Fatalf("descendants of 101: %v", got)
+	}
+	if snap.Procs[101].PPID != -1 || snap.Procs[100].PPID != 50 || snap.Procs[902].PPID != 900 {
+		t.Fatal("wrong parents", snap.Procs[101].PPID, snap.Procs[100].PPID, snap.Procs[902].PPID)
+	}
+}
+
 func TestSpawnedChildrenFormOneApp(t *testing.T) {
 	parent := child(t, "spawn3")
 	ppid := int32(parent.Process.Pid)
