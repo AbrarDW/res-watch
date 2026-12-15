@@ -138,7 +138,7 @@ These turn "written but never run" into "known to work". CI (1.1) covers most of
 
 **How:** pushing a `v*` tag builds a per-user Windows installer (x64, ARM64), a universal macOS `.pkg`, `.deb` and `.rpm` (amd64, arm64) and portable archives, install-tests them on clean runners and publishes a GitHub release. See "Releasing" in [HANDOFF](HANDOFF.md#releasing).
 
-**Done when:** the first tagged release is published. **Left:** code signing for Windows and macOS.
+**Done:** v0.2.0 was published on 2026-12-15. The packages include the licence and third-party notices from v0.2.1 on. **Left:** code signing for Windows and macOS.
 
 ### 3.5 Go backend and Tailwind CSS v4 styles (done, branch `go-rewrite`)
 

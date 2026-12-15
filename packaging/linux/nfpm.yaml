@@ -7,16 +7,27 @@ section: utils
 priority: optional
 maintainer: AbrarDW <AbrarDW@users.noreply.github.com>
 homepage: https://github.com/AbrarDW/res-watch
+license: MIT
 description: |
   Per-process and per-app resource monitor with a web UI.
   Shows CPU, GPU, memory and disk use per process and per app at http://localhost:8000.
 contents:
-  - src: ${BINARY}
+  - src: ${DIR}/reswatch
     dst: /usr/bin/reswatch
     expand: true
     file_info:
       mode: 0755
   - src: packaging/linux/reswatch.service
     dst: /usr/lib/systemd/user/reswatch.service
+    file_info:
+      mode: 0644
+  - src: ${DIR}/LICENSE
+    dst: /usr/share/doc/reswatch/LICENSE
+    expand: true
+    file_info:
+      mode: 0644
+  - src: ${DIR}/THIRD_PARTY_NOTICES.txt
+    dst: /usr/share/doc/reswatch/THIRD_PARTY_NOTICES.txt
+    expand: true
     file_info:
       mode: 0644

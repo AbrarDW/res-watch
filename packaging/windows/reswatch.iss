@@ -1,5 +1,6 @@
 ; Inno Setup script for the Windows installer, run by packaging\build-windows.ps1 with
 ;   /DAppVersion=0.2.0  /DArch=x64|arm64  /DSourceExe=path\to\reswatch.exe
+;   /DLicense=path\to\LICENSE  /DNotices=path\to\THIRD_PARTY_NOTICES.txt
 ; Installs for the current user, so it needs no administrator rights.
 #define AppName "res-watch"
 #define AppUrl "https://github.com/AbrarDW/res-watch"
@@ -40,6 +41,8 @@ Name: addtopath; Description: "Add reswatch to my PATH (to run it from a termina
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "reswatch.exe"; Flags: ignoreversion
+Source: "{#License}"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "{#Notices}"; DestDir: "{app}"; DestName: "THIRD_PARTY_NOTICES.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Start res-watch"; Filename: "{app}\reswatch.exe"; Comment: "Start the server (close its window to stop it)"

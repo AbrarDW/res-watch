@@ -12,6 +12,9 @@ if (-not $iscc) {
 if (-not $iscc) { throw "Inno Setup 6 (ISCC.exe) not found" }
 
 New-Item -ItemType Directory -Force dist | Out-Null
+$notices = Join-Path $PWD "dist\THIRD_PARTY_NOTICES.txt"
+go run ./packaging/notices $notices
+if ($LASTEXITCODE -ne 0) { throw "writing the third-party notices failed" }
 $saved = $env:GOOS, $env:GOARCH, $env:CGO_ENABLED
 try {
     foreach ($target in @(@("amd64", "x64"), @("arm64", "arm64"))) {
@@ -21,11 +24,12 @@ try {
         $env:GOOS = "windows"; $env:GOARCH = $goarch; $env:CGO_ENABLED = "0"
         go build -trimpath -ldflags "-s -w -X github.com/AbrarDW/res-watch.Version=$Version" -o "$dir\reswatch.exe" ./cmd/reswatch
         if ($LASTEXITCODE -ne 0) { throw "go build failed for $arch" }
-        Compress-Archive -Force -Path "$dir\reswatch.exe" -DestinationPath "dist\reswatch_${Version}_windows_$arch.zip"
-        & $iscc /Qp "/DAppVersion=$Version" "/DArch=$arch" "/DSourceExe=$dir\reswatch.exe" "/O$PWD\dist" packaging\windows\reswatch.iss
+        Compress-Archive -Force -Path "$dir\reswatch.exe", "LICENSE", $notices -DestinationPath "dist\reswatch_${Version}_windows_$arch.zip"
+        & $iscc /Qp "/DAppVersion=$Version" "/DArch=$arch" "/DSourceExe=$dir\reswatch.exe" "/DLicense=$PWD\LICENSE" "/DNotices=$notices" "/O$PWD\dist" packaging\windows\reswatch.iss
         if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed for $arch" }
         Remove-Item -Recurse -Force $dir
     }
+    Remove-Item $notices   # everything left in dist\ is published
 } finally {
     $env:GOOS, $env:GOARCH, $env:CGO_ENABLED = $saved
 }
