@@ -23,7 +23,23 @@ These come from the running app on a small 4-core Linux machine with no GPU.
 | **3D view (core × time × usage)** | **Filters and "Group by"** |
 | ![3D view](docs/screenshots/cpu-3d.png) | ![Filters](docs/screenshots/filters.png) |
 
-## Quick start
+## Install
+
+Download the file for your system from the [latest release](https://github.com/AbrarDW/res-watch/releases/latest), install it, then open http://localhost:8000. No Go or other tools are needed.
+
+| System | File | Start it |
+|---|---|---|
+| Windows 10/11 | `…_windows_x64_setup.exe` (ARM: `arm64`) | Start menu → **Start res-watch**, or tick "Start … when I sign in" in the installer |
+| macOS | `…_macos_universal.pkg` (Apple silicon and Intel) | `reswatch` in a terminal |
+| Debian, Ubuntu | `…_linux_amd64.deb` (ARM: `arm64`): `sudo apt install ./reswatch_….deb` | `systemctl --user enable --now reswatch` |
+| Fedora, RHEL, openSUSE | `…_linux_amd64.rpm` (ARM: `arm64`): `sudo dnf install ./reswatch_….rpm` | `systemctl --user enable --now reswatch` |
+
+- **Security warnings:** the installers are not code-signed. On Windows, choose **More info → Run anyway**. On macOS, open the file once, then allow it under **System Settings → Privacy & Security → Open Anyway**. `SHA256SUMS.txt` in the release lets you check the download.
+- **Setup wizard:** `reswatch setup` works from an installed copy too (port, start at login, VPS and proxy files). Only its Docker options need a checkout of this repository, because they build the image from source.
+- **Uninstall:** Windows Settings → Apps; `sudo apt remove reswatch` / `sudo dnf remove reswatch`; on macOS `sudo rm /usr/local/bin/reswatch && sudo pkgutil --forget dev.reswatch.pkg`. Your settings folder is kept.
+- The `.zip` and `.tar.gz` files contain just the program.
+
+## Quick start from source
 
 ```bash
 git clone <this repo> res-watch && cd res-watch
@@ -170,6 +186,7 @@ cd web && npm install && npm run build     # only after changing styles: rebuild
   - `config/`: settings layering
   - `setup/` and `templates/`: the setup wizard
   - `cli/`: the command line
+- `packaging/`: the Windows, macOS and Linux installers, built by `.github/workflows/release.yml` (see [Releasing](docs/HANDOFF.md#releasing))
 - `static/`: frontend, embedded in the binary (ECharts 5.6 and ECharts-GL 2.0.9 are vendored in `static/vendor/`, so it works offline)
 - `web/tailwind.css`: the styles, built with Tailwind CSS v4 into `static/style.css` (the built file is committed, so building the binary needs no Node)
 - `design/`: the static mockup with sample data (16 cores, a GPU) and its reference images; rebuild them with `node design/render.js`
