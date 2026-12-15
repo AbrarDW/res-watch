@@ -61,7 +61,6 @@ jobs:
       matrix:
         include:
           - { name: linux,   os: ubuntu-latest }
-          - { name: macos,   os: macos-latest }
           - { name: windows, os: windows-latest }
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -70,8 +69,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - if: matrix.name != 'windows'
-        run: packaging/build-${{ matrix.name }}.sh "$VERSION"
+      - if: matrix.name == 'linux'
+        run: packaging/build-linux.sh "$VERSION"
       - if: matrix.name == 'windows'
         shell: pwsh
         run: packaging\build-windows.ps1 $env:VERSION
@@ -81,36 +80,59 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  install-unix:
-    name: install test (${{ matrix.name }})
+  macos:   # one job, so a shortage of Mac runners does not hold up the other systems
+    name: build and install test (macos)
+    needs: version
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: packaging/build-macos.sh "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-macos
+          path: dist/*
+          if-no-files-found: error
+      - name: Install the package
+        run: |
+          sudo installer -pkg "dist/reswatch_${VERSION}_macos_universal.pkg" -target /
+          lipo /usr/local/bin/reswatch -verify_arch arm64 x86_64
+      - name: Start it and hit it
+        run: |
+          [ "$(/usr/local/bin/reswatch --version)" = "res-watch $VERSION" ]
+          /usr/local/bin/reswatch --port 8123 &
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:8123/healthz && break; sleep 0.5; done
+          curl -fsS http://127.0.0.1:8123/api/processes | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d) > 3, d; print(len(d), 'processes')"
+
+  install-linux:
+    name: install test (${{ matrix.kind }} ${{ matrix.arch }})
     needs: [version, build]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: deb amd64,       os: ubuntu-latest,    dist: linux, kind: deb, arch: amd64 }
-          - { name: deb arm64,       os: ubuntu-24.04-arm, dist: linux, kind: deb, arch: arm64 }
-          - { name: rpm amd64,       os: ubuntu-latest,    dist: linux, kind: rpm, arch: amd64 }
-          - { name: pkg macOS arm64, os: macos-latest,     dist: macos, kind: pkg, arch: universal }
+          - { kind: deb, arch: amd64, os: ubuntu-latest }
+          - { kind: deb, arch: arm64, os: ubuntu-24.04-arm }
+          - { kind: rpm, arch: amd64, os: ubuntu-latest }
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: dist-${{ matrix.dist }}
+          name: dist-linux
           path: dist
       - name: Install the package
-        if: matrix.kind != 'rpm'
+        if: matrix.kind == 'deb'
         run: |
-          case "${{ matrix.kind }}" in
-            deb) sudo apt-get install -y "./dist/reswatch_${VERSION}_linux_${{ matrix.arch }}.deb"
-                 systemd-analyze verify --user /usr/lib/systemd/user/reswatch.service ;;
-            pkg) sudo installer -pkg "dist/reswatch_${VERSION}_macos_universal.pkg" -target /
-                 lipo /usr/local/bin/reswatch -verify_arch arm64 x86_64 ;;
-          esac
+          sudo apt-get install -y "./dist/reswatch_${VERSION}_linux_${{ matrix.arch }}.deb"
+          systemd-analyze verify --user /usr/lib/systemd/user/reswatch.service
       - name: Start it and hit it
-        if: matrix.kind != 'rpm'
+        if: matrix.kind == 'deb'
         run: |
           [ "$(reswatch --version)" = "res-watch $VERSION" ]
           reswatch --port 8123 &
@@ -150,7 +172,7 @@ jobs:
   publish:
     name: publish release
     if: github.ref_type == 'tag'
-    needs: [version, ci, build, install-unix, install-windows]
+    needs: [version, ci, build, macos, install-linux, install-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
