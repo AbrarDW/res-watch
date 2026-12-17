@@ -130,6 +130,8 @@ These turn "written but never run" into "known to work". CI (1.1) covers most of
 
 **Done when:** the README shows real screenshots and the design images match the app.
 
+**Added later:** dark versions of the README screenshots (`docs/screenshots/*-dark.png`), which GitHub shows to visitors using dark mode.
+
 ---
 
 ### 3.7 Release installers (branch `ci/release-installers`)
