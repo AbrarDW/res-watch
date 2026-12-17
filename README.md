@@ -2,7 +2,7 @@
 
 See what each **app or process** on a machine is using, live: CPU (including **per core**), GPU, memory and disk I/O, in 2D and 3D charts. It is a single Go binary with the web UI built in (ECharts charts, styled with Tailwind CSS v4), and it runs on your laptop or on a VPS: Linux, macOS or Windows.
 
-![Overview: two processes and the python app selected](docs/screenshots/overview.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img alt="Overview: two processes and the python app selected" src="docs/screenshots/overview.png"></picture>
 
 - **Apps / Processes / Tree** sidebar. Processes are grouped into apps, for example all 23 Chrome processes become one `chrome` app. You can chart a whole app, a single process, or a mix of both. **Group by** can also group by executable or by user.
 - **Filters:** mine/all/system users, hide kernel threads and system services, GPU users only, minimum CPU %, and process status. They are remembered in the browser.
@@ -15,13 +15,13 @@ See what each **app or process** on a machine is using, live: CPU (including **p
 
 ## Screenshots
 
-These come from the running app on a small 4-core Linux machine with no GPU.
+These come from the running app on Linux machines with no GPU. On GitHub they follow your theme: light (4 cores) or dark (16 cores). The app itself does the same, or you can pick a theme with the **Theme** button.
 
 | CPU per core, stacked by selection | One app in detail |
 |---|---|
-| ![CPU per core](docs/screenshots/cpu-per-core.png) | ![App details](docs/screenshots/app-details.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/cpu-per-core-dark.png"><img alt="CPU per core" src="docs/screenshots/cpu-per-core.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/app-details-dark.png"><img alt="App details" src="docs/screenshots/app-details.png"></picture> |
 | **3D view (core × time × usage)** | **Filters and "Group by"** |
-| ![3D view](docs/screenshots/cpu-3d.png) | ![Filters](docs/screenshots/filters.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/cpu-3d-dark.png"><img alt="3D view" src="docs/screenshots/cpu-3d.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/filters-dark.png"><img alt="Filters" src="docs/screenshots/filters.png"></picture> |
 
 ## Install
 
@@ -190,7 +190,7 @@ cd web && npm install && npm run build     # only after changing styles: rebuild
 - `static/`: frontend, embedded in the binary (ECharts 5.6 and ECharts-GL 2.0.9 are vendored in `static/vendor/`, so it works offline)
 - `web/tailwind.css`: the styles, built with Tailwind CSS v4 into `static/style.css` (the built file is committed, so building the binary needs no Node)
 - `design/`: the static mockup with sample data (16 cores, a GPU) and its reference images; rebuild them with `node design/render.js`
-- `docs/screenshots/`: real screenshots used in this README
+- `docs/screenshots/`: real screenshots used in this README, each in light and dark (`*-dark.png`)
 
 ## Licence
 
